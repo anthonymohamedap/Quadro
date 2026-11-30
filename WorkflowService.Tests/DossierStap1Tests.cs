@@ -31,14 +31,14 @@ public class DossierStap1Tests
         public object? GetService(Type t) => t == typeof(OfferteViewModel) ? MaakVm(f) : null;
     }
 
-    private static OfferteViewModel MaakVm(IDbContextFactory<AppDbContext> f)
+    private static OfferteViewModel MaakVm(IDbContextFactory<AppDbContext> f, TestDialogService? dialogs = null)
     {
         var toast = new TestToastService();
         var auth = new TestAuthService();
         var wf = new QuadroApp.Service.WorkflowService(f, NullLogger<QuadroApp.Service.WorkflowService>.Instance, toast);
         var pricing = new PricingService(f, new PricingSettingsProvider(f), new PricingEngine(), NullLogger<PricingService>.Instance);
         var bestelbonWf = new BestelbonWorkflowService(f, pricing, auth);
-        return new OfferteViewModel(f, new TestNavigationService(), new TestDialogService(), pricing,
+        return new OfferteViewModel(f, new TestNavigationService(), dialogs ?? new TestDialogService(), pricing,
             new OfferteWorkflowService(f, wf), new WerkBonWorkflowService(f, wf), wf, bestelbonWf,
             new BestelbonExportService(f, Array.Empty<IBestelbonExporter>()), new TestFilePickerService(),
             new OfferteValidator(f), toast, new KlantValidator(f), new KlantDialogService(),
@@ -62,9 +62,10 @@ public class DossierStap1Tests
         return (scope, offerte.Id);
     }
 
-    private static async Task<OfferteViewModel> LaadVmAsync(IDbContextFactory<AppDbContext> f, int id)
+    private static async Task<OfferteViewModel> LaadVmAsync(IDbContextFactory<AppDbContext> f, int id,
+        TestDialogService? dialogs = null)
     {
-        var vm = MaakVm(f);
+        var vm = MaakVm(f, dialogs);
         await vm.InitializeAsync();
         await vm.LoadAsync(id);
         return vm;
@@ -112,6 +113,27 @@ public class DossierStap1Tests
         Assert.True(bevestigd);
         await using var db = await scope.Factory.CreateDbContextAsync();
         Assert.True(await db.WerkBonnen.AnyAsync(w => w.OfferteId == id));
+    }
+
+    [Fact]
+    public async Task Bevestigen_geeft_geen_melding_gelijktijdige_wijziging_en_houdt_de_status_goedgekeurd()
+    {
+        // Feedback Veerle 30/11: na "Bevestigen → Werkbon" kwam telkens "Opslaan mislukt —
+        // gelijktijdige wijziging". Na het bevestigen werd de offerte nog eens opgeslagen met de
+        // versie en status van vóór het bevestigen.
+        var (scope, id) = await SeedAsync();
+        await using var _ = scope;
+        var dialogs = new TestDialogService();
+        var vm = await LaadVmAsync(scope.Factory, id, dialogs);
+        vm.Workflow.PlanningOpenenNaBevestigen = false;
+
+        await vm.BevestigenCommand.ExecuteAsync(null);
+
+        Assert.Null(dialogs.LastErrorTitle);
+        await using var db = await scope.Factory.CreateDbContextAsync();
+        var status = await db.Offertes.Where(o => o.Id == id).Select(o => o.Status).SingleAsync();
+        Assert.Equal(OfferteStatus.Goedgekeurd, status);
+        Assert.Equal(OfferteStatus.Goedgekeurd, vm.Offerte!.Status);
     }
 
     [Fact]
