@@ -643,7 +643,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         if (Planning is not null) return;
         var vm = new PlanningCalendarViewModel(_factory, _werkBonWorkflow, _toast, _workflow);
         await vm.InitializeAsync(werkBonId);
-        vm.PropertyChanged += OpPlanningGewijzigd;
+        vm.Gewijzigd += OpPlanningGewijzigd;
         Planning = vm;
         var planner = new WerkbonPlannerViewModel(vm, _factory, werkBonId) { BestellenCommand = OpenWerkBonCommand };
         await planner.LaadAsync();
@@ -654,7 +654,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
 
     private void StopPlanning()
     {
-        if (Planning is not null) Planning.PropertyChanged -= OpPlanningGewijzigd;
+        if (Planning is not null) Planning.Gewijzigd -= OpPlanningGewijzigd;
         Planning = null;
         Planner = null;
     }
@@ -664,12 +664,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     /// dan ook de kop (afhaaldatum = laatste plandag) en "wat ontbreekt" bijwerken. De stap zelf
     /// verandert niet (beslist 02/11: enkel "Start productie" of de weeklijst).
     /// </summary>
-    private void OpPlanningGewijzigd(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(PlanningCalendarViewModel.KpiOpenWerkbonnen)
-            && e.PropertyName != nameof(PlanningCalendarViewModel.KpiUtilWeek)) return;
-        _ = VernieuwNaPlanningAsync();
-    }
+    private void OpPlanningGewijzigd() => _ = VernieuwNaPlanningAsync();
 
     private async Task VernieuwNaPlanningAsync()
     {
