@@ -40,6 +40,13 @@ public partial class LijstDialog : Window
         _editCopy.InBestellingMeter = lijst.InBestellingMeter;
         _editCopy.HerbestelNiveauMeter = lijst.HerbestelNiveauMeter;
         _editCopy.IsDealer = lijst.IsDealer;
+        // Velden die het venster niet toont, moeten ook mee: de kopie wordt als volledige rij
+        // opgeslagen. Zonder de versie (RowVersion / PgVersie) faalde opslaan op PostgreSQL altijd
+        // (WHERE xmin = 0), en zonder de andere velden werden ze leeg weggeschreven.
+        _editCopy.LaatsteVoorraadCheckOp = lijst.LaatsteVoorraadCheckOp;
+        _editCopy.IsGearchiveerd = lijst.IsGearchiveerd;
+        _editCopy.RowVersion = lijst.RowVersion;
+        _editCopy.PgVersie = lijst.PgVersie;
 
         // Reset DataContext zodat Avalonia de bindings opnieuw evalueert
         // (TypeLijst implementeert geen INotifyPropertyChanged)

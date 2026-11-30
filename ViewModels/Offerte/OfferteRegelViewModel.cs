@@ -459,7 +459,17 @@ public partial class OfferteRegelViewModel : AsyncViewModelBase
         var owner = GetOwnerWindow();
         if (owner is null) return;
 
-        var dialog = new LijstDialog(SelectedRegel.TypeLijst);
+        // De lijst in de catalogus van dit scherm kan verouderd zijn (bv. de planning reserveerde
+        // intussen voorraad): bewerk de versie die nu in de database staat, anders botst opslaan op
+        // PostgreSQL op de versie en zet het op SQLite de gereserveerde voorraad terug.
+        TypeLijst? vers;
+        await using (var lees = await _dbFactory.CreateDbContextAsync())
+        {
+            vers = await lees.TypeLijsten.AsNoTracking().Include(t => t.Leverancier)
+                .FirstOrDefaultAsync(t => t.Id == SelectedRegel.TypeLijst.Id);
+        }
+
+        var dialog = new LijstDialog(vers ?? SelectedRegel.TypeLijst);
         var result = await dialog.ShowDialog<TypeLijst?>(owner);
         if (result is null) return;
 
@@ -487,6 +497,10 @@ public partial class OfferteRegelViewModel : AsyncViewModelBase
             }
 
             Toast.Success($"Lijst '{result.Artikelnummer}' opgeslagen.");
+        }
+        catch (Exception ex) when (QuadroApp.Service.Concurrency.ConcurrencyUx.Melding(ex) is { } conflict)
+        {
+            Toast.Warning(conflict);
         }
         catch (Exception ex)
         {
