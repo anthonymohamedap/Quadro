@@ -1,4 +1,4 @@
-using QuadroApp.Model.DB;
+﻿using QuadroApp.Model.DB;
 using QuadroApp.Model.Import;
 using System;
 using System.Collections.Generic;
@@ -48,8 +48,7 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
                 target.Soort = cellText?.Trim() ?? string.Empty;
                 break;
             case "BreedteCm":
-                // Breedtes staan met decimalen in de file (1,7 / 8,8); BreedteCm is een geheel getal.
-                if (TryParseDecimal(cellText, out var breedte)) target.BreedteCm = (int)Math.Round(breedte, MidpointRounding.AwayFromZero);
+                if (TryParseDecimal(cellText, out var breedte)) target.BreedteCm = breedte;
                 break;
             case "VoorraadMeter":
                 if (TryParseDecimal(cellText, out var voorraadMeter)) target.VoorraadMeter = voorraadMeter;

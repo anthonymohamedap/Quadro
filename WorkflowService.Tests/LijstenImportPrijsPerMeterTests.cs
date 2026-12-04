@@ -14,7 +14,7 @@ namespace WorkflowService.Tests;
 
 /// <summary>
 /// Lijstenfile van Quadro (dec 2026): de kolom "Inventariskost" is de prijs per meter,
-/// en breedtes staan met decimalen in de file.
+/// en breedtes met decimalen blijven bewaard.
 /// </summary>
 public class LijstenImportPrijsPerMeterTests
 {
@@ -45,7 +45,7 @@ public class LijstenImportPrijsPerMeterTests
     }
 
     [Fact]
-    public async Task Inventariskost_wordt_prijs_per_meter_en_breedte_wordt_afgerond()
+    public async Task Inventariskost_wordt_prijs_per_meter_en_breedte_houdt_decimalen()
     {
         await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
         var svc = new ImportService(scope.Factory, new ClosedXmlExcelParser(), NullLogger<ImportService>.Instance);
@@ -60,10 +60,10 @@ public class LijstenImportPrijsPerMeterTests
         var a = await db.TypeLijsten.SingleAsync(t => t.Artikelnummer == "406/9N");
         Assert.Equal(4.65m, a.PrijsPerMeter);
         Assert.Equal(0m, a.InventarisKost);
-        Assert.Equal(2, a.BreedteCm);
+        Assert.Equal(1.7m, a.BreedteCm);
         var b = await db.TypeLijsten.SingleAsync(t => t.Artikelnummer == "P15COL070");
         Assert.Equal(0m, b.PrijsPerMeter);
-        Assert.Equal(3, b.BreedteCm);
+        Assert.Equal(2.5m, b.BreedteCm);
     }
 
     [Fact]

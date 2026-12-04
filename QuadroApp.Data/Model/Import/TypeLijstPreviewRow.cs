@@ -6,7 +6,7 @@ public sealed class TypeLijstPreviewRow
     public string Artikelnummer { get; set; } = "";
     public string Leverancier { get; set; } = "";
     public string Levcode { get; set; } = "";
-    public int BreedteCm { get; set; }
+    public decimal BreedteCm { get; set; }
     public string Type { get; set; } = "";
     public string Opmerking1 { get; set; } = "";
     public string Opmerking2 { get; set; } = "";
