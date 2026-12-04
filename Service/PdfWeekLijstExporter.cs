@@ -17,7 +17,7 @@ namespace QuadroApp.Service;
 public sealed class PdfWeekLijstExporter
 {
     private const string OpeningsUren =
-        "Di t/m Vr 10-12 & 13-18u  —  Za 10-17u doorlopend  —  Zo & Ma gesloten";
+        "Di t/m Vr 10-12 & 13-18u  —  Za 10-16u doorlopend  —  Zo & Ma gesloten";
 
     /// <summary>
     /// Genereert de PDF en geeft het bestandspad terug.
@@ -119,14 +119,14 @@ public sealed class PdfWeekLijstExporter
 
         foreach (var item in block.Items)
         {
-            DrawWerkItem(col, item);
+            DrawWerkItem(col, item, block.KlantNaam);
         }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
     // INDIVIDUEEL WERK-ITEM — compact twee-kolom layout (links: info, rechts: inleg)
     // ══════════════════════════════════════════════════════════════════════════
-    private static void DrawWerkItem(ColumnDescriptor col, WeekWerkItem item)
+    private static void DrawWerkItem(ColumnDescriptor col, WeekWerkItem item, string klantNaam)
     {
         col.Item()
             .BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2)
@@ -137,6 +137,10 @@ public sealed class PdfWeekLijstExporter
                 row.RelativeItem().Column(left =>
                 {
                     left.Spacing(1);
+
+                    // Feedback Veerle (04/12): klant bovenaan bij elke inlijsting, zoals in de oude software.
+                    if (!string.IsNullOrWhiteSpace(klantNaam))
+                        left.Item().Text(klantNaam).Bold().FontSize(10);
 
                     // Stuks + omschrijving
                     // Feedback Veerle (12/11): wat ingelijst moet worden in het vet, niet het aantal.
