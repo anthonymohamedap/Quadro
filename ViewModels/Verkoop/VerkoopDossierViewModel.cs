@@ -700,12 +700,27 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     private async Task OpenBestelbonnenAsync()
     {
         // US-95: bestelbon en betalingen van deze verkoop (vervangt het scherm Bestelbonnen), in elke stap.
+        // De knop staat altijd in de kop: is er nog geen bon, dan maken we nu een voorlopige aan
+        // (zonder nummer; het volgnummer komt zoals voorheen pas bij de bevestiging van de offerte).
+        await BewaarStap1Async();
         if (_bestelbon is null)
         {
-            _toast.Warning("Er is nog geen bestelbon voor deze verkoop.");
-            return;
+            if (Info is { IsGeannuleerd: true })
+            {
+                _toast.Warning("Deze verkoop is geannuleerd; er wordt geen bestelbon meer aangemaakt.");
+                return;
+            }
+            if (_services?.GetService(typeof(IBestelbonWorkflowService)) is not IBestelbonWorkflowService bestelbonWorkflow) return;
+            try
+            {
+                _bestelbon = await bestelbonWorkflow.MaakBestelbonVanOfferteAsync(OfferteId);
+            }
+            catch (Exception ex)
+            {
+                _toast.Error($"Bestelbon aanmaken mislukt: {ex.GetBaseException().Message}");
+                return;
+            }
         }
-        await BewaarStap1Async();
         if (_services?.GetService(typeof(BestelbonnenViewModel)) is not BestelbonnenViewModel vm) return;
         await vm.InitializeAsync();
         vm.GeselecteerdeBestelbon = vm.Bestelbonnen.FirstOrDefault(b => b.Id == _bestelbon.Id);
@@ -719,9 +734,6 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     /// <summary>US-95: in de samenvatting "Offerte bekijken" = stap 1 in het dossier (het oude scherm is weg).</summary>
     [RelayCommand]
     private Task NaarOfferteStapAsync() => BekijkStapCommand.ExecuteAsync(Stappen.FirstOrDefault(x => x.Stap == VerkoopStap.Offerte));
-
-    /// <summary>Menu ⋯ "Bestelbon en betalingen…" zodra er een bon is.</summary>
-    public bool HeeftBestelbon => _bestelbon is not null;
 
     // ── Menu ⋯ ───────────────────────────────────────────────────────────────
 
