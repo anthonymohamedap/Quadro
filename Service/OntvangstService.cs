@@ -70,6 +70,24 @@ public sealed class OntvangstService : IOntvangstService
     {
         _auth.VereisPermissie(Permissie.Bestelbonnen);
 
+        // Op PostgreSQL wijzigen twee gelijktijdige oproepen (dubbelklik, of twee schermen) dezelfde
+        // offerte- en bestelbonrij: de tweede botst op de versie (DbUpdateConcurrencyException,
+        // Engelse foutmelding). Gewoon opnieuw proberen met verse gegevens: was de ontvangst intussen
+        // al weg, dan geeft de volgende poging null terug, net als wanneer ze vooraf al weg was.
+        for (var poging = 1; ; poging++)
+        {
+            try
+            {
+                return await VerwijderEenmaalAsync(ontvangstId);
+            }
+            catch (DbUpdateConcurrencyException) when (poging < 3)
+            {
+            }
+        }
+    }
+
+    private async Task<decimal?> VerwijderEenmaalAsync(int ontvangstId)
+    {
         await using var db = await _factory.CreateDbContextAsync();
         var ontvangst = await db.Ontvangsten.FirstOrDefaultAsync(o => o.Id == ontvangstId);
         if (ontvangst is null) return null;

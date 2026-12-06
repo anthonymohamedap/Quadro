@@ -385,6 +385,14 @@ public partial class PlanningCalendarViewModel : AsyncViewModelBase
 
     // ───────── REFRESH HELPER ─────────
 
+    /// <summary>
+    /// Na elke wijziging aan de planning (inplannen, herplannen, verwijderen, (de)blokkeren), nadat de
+    /// kalender herladen is. Het dossier en de planner luisterden vroeger naar de KPI's van de getoonde
+    /// maand; werd er in een andere maand gepland, dan veranderde er geen KPI en bleef het dossier
+    /// "Plan eerst alle inlijstingen" tonen.
+    /// </summary>
+    public event Action? Gewijzigd;
+
     private async Task RefreshAsync()
     {
         await LoadAsync();
@@ -393,6 +401,7 @@ public partial class PlanningCalendarViewModel : AsyncViewModelBase
         OnPropertyChanged(nameof(IsGeselecteerdeDagGeblokkeerd));
         OnPropertyChanged(nameof(BlokkeerDagButtonText));
         OnPropertyChanged(nameof(GeselecteerdeDagRedenTekst));
+        Gewijzigd?.Invoke();
     }
 
     // ───────── DAG DETAIL ─────────

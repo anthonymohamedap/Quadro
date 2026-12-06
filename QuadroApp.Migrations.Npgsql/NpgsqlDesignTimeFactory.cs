@@ -20,6 +20,12 @@ public class NpgsqlDesignTimeFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
     public AppDbContext CreateDbContext(string[] args)
     {
+        // Zelfde instelling als Program.Main. Zonder dit bouwde 'dotnet ef' het model zonder de
+        // legacy-modus en kregen alle datums in de migraties 'timestamp with time zone', terwijl de
+        // app ze als 'timestamp without time zone' (wandkloktijd) schrijft. Gevolg: elke datum kwam
+        // op PostgreSQL 1 uur (zomer: 2 uur) later terug, en schoof bij elke keer opslaan verder op.
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
         var cs = Environment.GetEnvironmentVariable("QUADRO_PG_DESIGN_CS")
                  ?? "Host=localhost;Port=5432;Database=quadro_migdev;Username=postgres;Password=postgres";
 

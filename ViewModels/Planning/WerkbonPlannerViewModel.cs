@@ -136,12 +136,7 @@ public partial class WerkbonPlannerViewModel : ObservableObject
         geselecteerdeDag = VolgendeWerkdag(DateTime.Today);
         Kalender.SelectedDate = geselecteerdeDag;
         // Herplannen/verwijderen in de dagdetails of blokkeren laat de kalender herladen: dan ook de planner.
-        Kalender.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(PlanningCalendarViewModel.KpiUtilWeek) or nameof(PlanningCalendarViewModel.KpiBlokdagen)
-                or nameof(PlanningCalendarViewModel.KpiOpenWerkbonnen) or nameof(PlanningCalendarViewModel.KpiBeschikbareUren))
-                _ = HerlaadNaKalenderAsync();
-        };
+        Kalender.Gewijzigd += () => _ = HerlaadNaKalenderAsync();
     }
 
     private bool _herlaadt;

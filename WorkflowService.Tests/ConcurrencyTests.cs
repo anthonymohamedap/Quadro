@@ -13,9 +13,9 @@ namespace WorkflowService.Tests;
 /// US-38 — bewaakt de concurrency-hardening: het RowVersion-token op TypeLijst
 /// (voorraad read-modify-write) en de unieke bestelbonnummer-constraints.
 ///
-/// Let op: SQLite werkt een rowversion-token niet automatisch bij (dat gebeurt pas
-/// op PostgreSQL via xmin). Daarom borgen we de token-configuratie via de EF-model-
-/// metadata en toetsen we het afdwingbare gedrag (de unieke index) op runtime.
+/// Op PostgreSQL is xmin (PgVersie) het token; op SQLite hoogt AppDbContext.SaveChangesAsync
+/// RowVersion zelf op, zodat een verouderde kopie opslaan ook daar een conflict geeft.
+/// (De tests draaien ook tegen PostgreSQL als QUADRO_TEST_PG gezet is, zie DbFactoryBuilder.)
 /// </summary>
 public class ConcurrencyTests
 {
@@ -27,10 +27,37 @@ public class ConcurrencyTests
         await using var dbScope = await DbFactoryBuilder.CreateSqliteAsync();
         await using var db = await dbScope.Factory.CreateDbContextAsync();
 
-        var prop = db.Model.FindEntityType(typeof(TypeLijst))!.FindProperty(nameof(TypeLijst.RowVersion));
+        var token = db.Database.IsNpgsql() ? nameof(TypeLijst.PgVersie) : nameof(TypeLijst.RowVersion);
+        var prop = db.Model.FindEntityType(typeof(TypeLijst))!.FindProperty(token);
 
         Assert.NotNull(prop);
-        Assert.True(prop!.IsConcurrencyToken, "TypeLijst.RowVersion moet een concurrency-token zijn (US-38).");
+        Assert.True(prop!.IsConcurrencyToken, $"TypeLijst.{token} moet een concurrency-token zijn (US-38).");
+    }
+
+    [Fact]
+    public async Task Verouderde_kopie_opslaan_geeft_een_conflict_op_elke_database()
+    {
+        // Vroeger enkel op PostgreSQL: op SQLite bleef RowVersion NULL en won de laatste stil.
+        await using var dbScope = await DbFactoryBuilder.CreateSqliteAsync();
+        int id;
+        await using (var db = await dbScope.Factory.CreateDbContextAsync())
+        {
+            var lijst = new TypeLijst { Artikelnummer = "T-1", Levcode = "X", Soort = "Hout" };
+            db.TypeLijsten.Add(lijst);
+            await db.SaveChangesAsync();
+            id = lijst.Id;
+        }
+
+        await using var a = await dbScope.Factory.CreateDbContextAsync();
+        await using var b = await dbScope.Factory.CreateDbContextAsync();
+        var inA = await a.TypeLijsten.SingleAsync(l => l.Id == id);
+        var inB = await b.TypeLijsten.SingleAsync(l => l.Id == id);
+
+        inA.GereserveerdeVoorraadMeter = 3m;
+        await a.SaveChangesAsync();
+
+        inB.Opmerking = "verouderde kopie";
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => b.SaveChangesAsync());
     }
 
     [Fact]

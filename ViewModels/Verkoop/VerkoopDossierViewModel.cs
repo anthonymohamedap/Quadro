@@ -643,7 +643,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         if (Planning is not null) return;
         var vm = new PlanningCalendarViewModel(_factory, _werkBonWorkflow, _toast, _workflow);
         await vm.InitializeAsync(werkBonId);
-        vm.PropertyChanged += OpPlanningGewijzigd;
+        vm.Gewijzigd += OpPlanningGewijzigd;
         Planning = vm;
         var planner = new WerkbonPlannerViewModel(vm, _factory, werkBonId) { BestellenCommand = OpenWerkBonCommand };
         await planner.LaadAsync();
@@ -654,7 +654,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
 
     private void StopPlanning()
     {
-        if (Planning is not null) Planning.PropertyChanged -= OpPlanningGewijzigd;
+        if (Planning is not null) Planning.Gewijzigd -= OpPlanningGewijzigd;
         Planning = null;
         Planner = null;
     }
@@ -664,12 +664,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     /// dan ook de kop (afhaaldatum = laatste plandag) en "wat ontbreekt" bijwerken. De stap zelf
     /// verandert niet (beslist 02/11: enkel "Start productie" of de weeklijst).
     /// </summary>
-    private void OpPlanningGewijzigd(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(PlanningCalendarViewModel.KpiOpenWerkbonnen)
-            && e.PropertyName != nameof(PlanningCalendarViewModel.KpiUtilWeek)) return;
-        _ = VernieuwNaPlanningAsync();
-    }
+    private void OpPlanningGewijzigd() => _ = VernieuwNaPlanningAsync();
 
     private async Task VernieuwNaPlanningAsync()
     {
@@ -700,12 +695,27 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     private async Task OpenBestelbonnenAsync()
     {
         // US-95: bestelbon en betalingen van deze verkoop (vervangt het scherm Bestelbonnen), in elke stap.
+        // De knop staat altijd in de kop: is er nog geen bon, dan maken we nu een voorlopige aan
+        // (zonder nummer; het volgnummer komt zoals voorheen pas bij de bevestiging van de offerte).
+        await BewaarStap1Async();
         if (_bestelbon is null)
         {
-            _toast.Warning("Er is nog geen bestelbon voor deze verkoop.");
-            return;
+            if (Info is { IsGeannuleerd: true })
+            {
+                _toast.Warning("Deze verkoop is geannuleerd; er wordt geen bestelbon meer aangemaakt.");
+                return;
+            }
+            if (_services?.GetService(typeof(IBestelbonWorkflowService)) is not IBestelbonWorkflowService bestelbonWorkflow) return;
+            try
+            {
+                _bestelbon = await bestelbonWorkflow.MaakBestelbonVanOfferteAsync(OfferteId);
+            }
+            catch (Exception ex)
+            {
+                _toast.Error($"Bestelbon aanmaken mislukt: {ex.GetBaseException().Message}");
+                return;
+            }
         }
-        await BewaarStap1Async();
         if (_services?.GetService(typeof(BestelbonnenViewModel)) is not BestelbonnenViewModel vm) return;
         await vm.InitializeAsync();
         vm.GeselecteerdeBestelbon = vm.Bestelbonnen.FirstOrDefault(b => b.Id == _bestelbon.Id);
@@ -719,9 +729,6 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     /// <summary>US-95: in de samenvatting "Offerte bekijken" = stap 1 in het dossier (het oude scherm is weg).</summary>
     [RelayCommand]
     private Task NaarOfferteStapAsync() => BekijkStapCommand.ExecuteAsync(Stappen.FirstOrDefault(x => x.Stap == VerkoopStap.Offerte));
-
-    /// <summary>Menu ⋯ "Bestelbon en betalingen…" zodra er een bon is.</summary>
-    public bool HeeftBestelbon => _bestelbon is not null;
 
     // ── Menu ⋯ ───────────────────────────────────────────────────────────────
 
