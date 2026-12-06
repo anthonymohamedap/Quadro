@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuadroApp.Model.DB;
 using QuadroApp.Service.Import;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -64,6 +65,73 @@ public class LijstenImportPrijsPerMeterTests
         var b = await db.TypeLijsten.SingleAsync(t => t.Artikelnummer == "P15COL070");
         Assert.Equal(0m, b.PrijsPerMeter);
         Assert.Equal(2.5m, b.BreedteCm);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("nl-BE")]
+    public async Task Getallen_uit_Excel_hangen_niet_af_van_de_taal_van_Windows(string cultuur)
+    {
+        var vorige = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultuur);
+        try
+        {
+            await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+            var svc = new ImportService(scope.Factory, new ClosedXmlExcelParser(), NullLogger<ImportService>.Instance);
+            var def = new TypeLijstImportDefinition(svc, new TypeLijstExcelMap(), new TypeLijstImportValidator(), new TypeLijstImportCommitter());
+
+            await using var bestand = LijstenExcel(("406/9N", 2, 4.65), ("483701/5A", 1.7, 2.06));
+            var voorbeeld = await def.DryRunAsync(bestand, CancellationToken.None);
+            Assert.All(voorbeeld.Rows, r => Assert.True(r.IsValid));
+            await def.CommitAsync(voorbeeld, CancellationToken.None);
+
+            await using var db = await scope.Factory.CreateDbContextAsync();
+            var a = await db.TypeLijsten.SingleAsync(t => t.Artikelnummer == "406/9N");
+            Assert.Equal(4.65m, a.PrijsPerMeter);
+            Assert.Equal(2m, a.BreedteCm);
+            var b = await db.TypeLijsten.SingleAsync(t => t.Artikelnummer == "483701/5A");
+            Assert.Equal(2.06m, b.PrijsPerMeter);
+            Assert.Equal(1.7m, b.BreedteCm);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = vorige;
+        }
+    }
+
+    [Fact]
+    public async Task Tekstcel_met_komma_wordt_als_nl_BE_gelezen()
+    {
+        var vorige = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+            var svc = new ImportService(scope.Factory, new ClosedXmlExcelParser(), NullLogger<ImportService>.Instance);
+            var def = new TypeLijstImportDefinition(svc, new TypeLijstExcelMap(), new TypeLijstImportValidator(), new TypeLijstImportCommitter());
+
+            await using var basis = LijstenExcel(("T1", 2, null));
+            await using var bestand = new MemoryStream();
+            using (var wb = new XLWorkbook(basis))
+            {
+                var ws = wb.Worksheet(1);
+                ws.Cell(2, 6).Value = "1,7";
+                ws.Cell(2, 11).Value = "4,65";
+                wb.SaveAs(bestand);
+            }
+            bestand.Position = 0;
+
+            await def.CommitAsync(await def.DryRunAsync(bestand, CancellationToken.None), CancellationToken.None);
+
+            await using var db = await scope.Factory.CreateDbContextAsync();
+            var t = await db.TypeLijsten.SingleAsync(x => x.Artikelnummer == "T1");
+            Assert.Equal(4.65m, t.PrijsPerMeter);
+            Assert.Equal(1.7m, t.BreedteCm);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = vorige;
+        }
     }
 
     [Fact]
