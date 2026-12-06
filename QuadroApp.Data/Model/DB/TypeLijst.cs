@@ -21,8 +21,10 @@ namespace QuadroApp.Model.DB
         public int? LeverancierId { get; set; }
         public Leverancier? Leverancier { get; set; }
 
+        /// <summary>Breedte van het profiel in cm, met decimalen (bv. 1,7).</summary>
         [Required]
-        public int BreedteCm { get; set; }
+        [Precision(6, 2)]
+        public decimal BreedteCm { get; set; }
         public string Soort { get; set; } = string.Empty;
         public bool IsDealer { get; set; }
 

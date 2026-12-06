@@ -101,6 +101,7 @@ namespace QuadroApp.ViewModels
         public IAsyncRelayCommand OpenOffertesLijstCommand { get; }
         public IAsyncRelayCommand OpenAfwerkingsOptiesCommand { get; }
         public IAsyncRelayCommand OpenLeveranciersCommand { get; }
+        public IAsyncRelayCommand OpenBestelbonnenCommand { get; }
         public IAsyncRelayCommand OpenExportCenterCommand { get; }
         public IAsyncRelayCommand OpenInstellingenCommand { get; }
         public IAsyncRelayCommand OpenArchiefCommand { get; }
@@ -133,6 +134,7 @@ namespace QuadroApp.ViewModels
             OpenWinkelVerkopenCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<WinkelVerkopenViewModel>());
             OpenOverzichtBetalingenCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<OverzichtBetalingenViewModel>());
             OpenLeveranciersCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<LeveranciersViewModel>());
+            OpenBestelbonnenCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<BestelbonnenViewModel>());   // lijst van alle bestelbonnen terug op het beginscherm
             OpenOffertesLijstCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<OffertesLijstViewModel>());
             OpenExportCenterCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<ExportCenterViewModel>());
             OpenArchiefCommand      = new AsyncRelayCommand(() => _nav.NavigateToAsync<ArchiefViewModel>());

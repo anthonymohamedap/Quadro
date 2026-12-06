@@ -110,7 +110,7 @@
         <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0,0,0,1" Padding="24,14,24,10">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Titel}" Classes="h1" TextTrimming="CharacterEllipsis"/>
                         <WrapPanel>
@@ -135,8 +135,13 @@
                         </Border>
                     </StackPanel>
 
+                    <!-- Bestelbon en betalingen: altijd zichtbaar (was menu ⋯); zonder bon maakt hij een voorlopige aan. -->
+                    <Button Grid.Column="2" Content="Bestelbon en betalingen…" Command="{Binding OpenBestelbonnenCommand}"
+                            VerticalAlignment="Top" Padding="12,4" CornerRadius="6"
+                            ToolTip.Tip="Bestelbon, betalingen en afdrukken van deze verkoop. Is er nog geen bon, dan wordt er een voorlopige gemaakt."/>
+
                     <!-- Menu ⋯ -->
-                    <Button Grid.Column="2" Content="⋯" VerticalAlignment="Top" Padding="12,4" CornerRadius="6"
+                    <Button Grid.Column="3" Content="⋯" VerticalAlignment="Top" Padding="12,4" CornerRadius="6"
                             ToolTip.Tip="Meer acties">
                         <Button.Flyout>
                             <MenuFlyout>
@@ -157,8 +162,6 @@
                                           IsVisible="{Binding KanWerkbonAfdrukken}"/>
                                 <MenuItem Header="Lijsten bestellen…" Command="{Binding OpenWerkBonCommand}"
                                           IsVisible="{Binding ToontWerkbonKnoppen}"/>
-                                <MenuItem Header="Bestelbon en betalingen…" Command="{Binding OpenBestelbonnenCommand}"
-                                          IsVisible="{Binding HeeftBestelbon}"/>
                                 <MenuItem Header="Verkoop annuleren…" Command="{Binding AnnulerenCommand}"
                                           IsEnabled="{Binding KanAnnuleren}"/>
                             </MenuFlyout>

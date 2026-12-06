@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -42,7 +43,7 @@ public sealed class ClosedXmlExcelParser : IExcelParser
                     continue;
                 }
 
-                data[key] = row.Cell(col + 1).GetString();
+                data[key] = CelTekst(row.Cell(col + 1));
             }
 
             data["__RowNumber"] = rowIndex.ToString();
@@ -50,5 +51,24 @@ public sealed class ClosedXmlExcelParser : IExcelParser
         }
 
         return Task.FromResult<IReadOnlyList<Dictionary<string, string?>>>(rows);
+    }
+
+    private static readonly CultureInfo NlBe = CultureInfo.GetCultureInfo("nl-BE");
+
+    /// <summary>
+    /// Een getalcel wordt altijd in nl-BE-vorm doorgegeven (4,65), los van de taal van Windows.
+    /// Vroeger gaf GetString() op een Engelse Windows "4.65", wat de maps (die eerst nl-BE lezen)
+    /// als 465 lazen. Tekstcellen blijven ongewijzigd.
+    /// </summary>
+    private static string CelTekst(IXLCell cell)
+    {
+        var waarde = cell.Value;
+        if (waarde.IsNumber)
+        {
+            var getal = waarde.GetNumber();
+            if (getal >= (double)decimal.MinValue && getal <= (double)decimal.MaxValue)
+                return ((decimal)getal).ToString(NlBe);
+        }
+        return cell.GetString();
     }
 }

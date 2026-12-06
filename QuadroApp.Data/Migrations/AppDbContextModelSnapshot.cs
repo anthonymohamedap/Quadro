@@ -253,7 +253,6 @@ namespace QuadroApp.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
                     b.Property<string>("Status")
@@ -845,7 +844,6 @@ namespace QuadroApp.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
                     b.Property<string>("Status")
@@ -1172,8 +1170,9 @@ namespace QuadroApp.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("BreedteCm")
-                        .HasColumnType("INTEGER");
+                    b.Property<decimal>("BreedteCm")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("TEXT");
 
                     b.Property<decimal>("GereserveerdeVoorraadMeter")
                         .HasPrecision(10, 2)
@@ -1225,7 +1224,6 @@ namespace QuadroApp.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
                     b.Property<string>("Soort")
@@ -1369,7 +1367,6 @@ namespace QuadroApp.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
                     b.Property<string>("Status")
@@ -1501,7 +1498,6 @@ namespace QuadroApp.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
                     b.Property<string>("VoorraadStatus")

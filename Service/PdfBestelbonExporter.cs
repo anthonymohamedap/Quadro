@@ -22,9 +22,9 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
     private const float FooterReserve = 230;
 
     // ── Openingsuren — één plek om aan te passen ──────────────────────────────
-    // TODO: bevestig juiste uren met Veerle op de meeting
+    // Bevestigd door Veerle (mail 04/12/2026): zaterdag tot 16u, niet 17u.
     private const string OpeningsUren =
-        "Di t/m Vr 10-12 & 13-18u  —  Za 10-17u doorlopend  —  Zo & Ma gesloten";
+        "Di t/m Vr 10-12 & 13-18u  —  Za 10-16u doorlopend  —  Zo & Ma gesloten";
 
     private readonly ILogger<PdfBestelbonExporter>? _logger;
 
@@ -81,7 +81,7 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
                     DrawKlantHeader(col, bestelbon);
                     DrawSpecialeMededeling(col, bestelbon.Opmerking);
 
-                    float currentY = 300;
+                    float currentY = 335;   // grotere kop (logo 105 i.p.v. 70)
                     for (var i = 0; i < items.Count; i++)
                     {
                         DrawItemBlock(col, items[i], i + 1, ref currentY);
@@ -108,16 +108,22 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
     }
 
     // ═══════════════════ HEADER ═══════════════════
-    // US-25: alleen logo links + bonnummer/datum rechts. De Quadro-bedrijfsgegevens
+    // US-25: logo links + bonnummer/datum rechts. De Quadro-bedrijfsgegevens
     // staan enkel nog in de footer (DrawFooter), niet meer bovenaan.
+    // Feedback Veerle (04/12): kop groter, met "Quadro Inlijstatelier" naast het logo zoals op de weeklijst.
     private static void DrawHeader(ColumnDescriptor col, Bestelbon bestelbon, byte[]? logoBytes)
     {
         col.Item().Row(row =>
         {
             row.RelativeItem().AlignLeft().Column(left =>
             {
-                if (logoBytes is not null)
-                    left.Item().Height(70).AlignLeft().Image(logoBytes).FitHeight();
+                left.Item().Row(kop =>
+                {
+                    if (logoBytes is not null)
+                        kop.ConstantItem(95).Height(105).AlignLeft().Image(logoBytes).FitArea();
+                    kop.RelativeItem().PaddingLeft(logoBytes is not null ? 12 : 0).AlignMiddle()
+                        .Text("Quadro Inlijstatelier").Bold().FontSize(18);
+                });
             });
 
             row.ConstantItem(220).AlignRight().Column(right =>
