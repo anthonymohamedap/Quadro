@@ -1227,8 +1227,9 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<int>("BreedteCm")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("BreedteCm")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
 
                     b.Property<decimal>("GereserveerdeVoorraadMeter")
                         .HasPrecision(10, 2)

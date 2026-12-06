@@ -53,7 +53,7 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
     public BulkVeld<string>     ArtikelnummerVeld   { get; } = new("artikelnummer",   nameof(TypeLijst.Artikelnummer),  string.Empty);
     public BulkVeld<string>     LevcodeVeld         { get; } = new("levcode",         nameof(TypeLijst.Levcode),        string.Empty);
     public BulkVeld<Leverancier?> LeverancierVeld   { get; } = new("leverancier",     nameof(TypeLijst.LeverancierId));
-    public BulkVeld<decimal?>   BreedteCmVeld       { get; } = new("breedte",         nameof(TypeLijst.BreedteCm),      null, v => v.HasValue && v.Value == decimal.Truncate(v.Value));
+    public BulkVeld<decimal?>   BreedteCmVeld       { get; } = new("breedte",         nameof(TypeLijst.BreedteCm),      null, v => v.HasValue && v.Value >= 0m);
     public BulkVeld<string>     SoortVeld           { get; } = new("soort",           string.Empty,                     string.Empty);
     public BulkVeld<bool>       IsDealerVeld        { get; } = new("dealerstatus",    string.Empty,                     false,  _ => true);
     public BulkVeld<string>     OpmerkingVeld       { get; } = new("opmerking",       string.Empty,                     string.Empty, _ => true);
@@ -346,7 +346,7 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
         }
 
         if (BreedteCmVeld.Bijwerken && BreedteCmVeld.Waarde.HasValue)
-            lijst.BreedteCm = Decimal.ToInt32(BreedteCmVeld.Waarde.Value);
+            lijst.BreedteCm = BreedteCmVeld.Waarde.Value;
 
         if (SoortVeld.Bijwerken)
             lijst.Soort = SoortVeld.Waarde.Trim();

@@ -30,7 +30,7 @@
                            ToolTip.Tip="{Binding Leverancier.Naam, TargetNullValue='Geen leverancier'}"/>
 
                 <TextBlock Text="Breedte" Classes="label"/>
-                <NumericUpDown Value="{Binding BreedteCm}" Minimum="0" Maximum="100" Increment="1"/>
+                <NumericUpDown Value="{Binding BreedteCm}" Minimum="0" Maximum="9999" Increment="0.1" FormatString="0.##"/>
 
                 <TextBlock Text="Soort" Classes="label"/>
                 <TextBox Text="{Binding Soort}"/>

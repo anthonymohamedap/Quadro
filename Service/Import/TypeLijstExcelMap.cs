@@ -1,4 +1,4 @@
-using QuadroApp.Model.DB;
+﻿using QuadroApp.Model.DB;
 using QuadroApp.Model.Import;
 using System;
 using System.Collections.Generic;
@@ -19,7 +19,8 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
         Number("BreedteCm", true, "Breedte"),
         Decimal("VoorraadMeter", false, "Stock"),
         Decimal("MinimumVoorraad", false, "Minstock", "MinimumVoorraad"),
-        Decimal("InventarisKost", false, "Inventariskost", "InventarisKost"),
+        // In de lijstenfile van Quadro is "Inventariskost" de aankoopprijs per meter (bevestigd door Anthony, dec 2026).
+        Decimal("PrijsPerMeter", false, "Inventariskost", "InventarisKost", "Prijs per meter", "PrijsPerMeter"),
         Text("Opmerking1", false, "Opmerking1"),
         Text("Opmerking2", false, "Opmerking2")
     ];
@@ -47,7 +48,7 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
                 target.Soort = cellText?.Trim() ?? string.Empty;
                 break;
             case "BreedteCm":
-                if (TryParseDecimal(cellText, out var breedte)) target.BreedteCm = (int)Math.Round(breedte);
+                if (TryParseDecimal(cellText, out var breedte)) target.BreedteCm = breedte;
                 break;
             case "VoorraadMeter":
                 if (TryParseDecimal(cellText, out var voorraadMeter)) target.VoorraadMeter = voorraadMeter;
@@ -55,8 +56,8 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
             case "MinimumVoorraad":
                 if (TryParseDecimal(cellText, out var minimumVoorraad)) target.MinimumVoorraad = minimumVoorraad;
                 break;
-            case "InventarisKost":
-                if (TryParseDecimal(cellText, out var inventarisKost)) target.InventarisKost = inventarisKost;
+            case "PrijsPerMeter":
+                if (TryParseDecimal(cellText, out var prijsPerMeter)) target.PrijsPerMeter = prijsPerMeter;
                 break;
             case "Opmerking1":
                 target.Opmerking = MergeOpmerking(cellText, target.Opmerking, 1);
@@ -76,7 +77,7 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
         "BreedteCm" => source.BreedteCm.ToString(CultureInfo.InvariantCulture),
         "VoorraadMeter" => source.VoorraadMeter.ToString(CultureInfo.InvariantCulture),
         "MinimumVoorraad" => source.MinimumVoorraad.ToString(CultureInfo.InvariantCulture),
-        "InventarisKost" => source.InventarisKost.ToString(CultureInfo.InvariantCulture),
+        "PrijsPerMeter" => source.PrijsPerMeter.ToString(CultureInfo.InvariantCulture),
         "Opmerking1" => source.Opmerking,
         "Opmerking2" => string.Empty,
         _ => null

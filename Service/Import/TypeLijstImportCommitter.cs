@@ -79,7 +79,8 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
             current.Opmerking = parsed.Opmerking;
             current.VoorraadMeter = parsed.VoorraadMeter;
             current.MinimumVoorraad = parsed.MinimumVoorraad;
-            current.InventarisKost = parsed.InventarisKost;
+            // Een lege prijs in de file wist geen prijs die al in de app staat.
+            if (parsed.PrijsPerMeter > 0m) current.PrijsPerMeter = parsed.PrijsPerMeter;
             current.LaatsteUpdate = DateTime.UtcNow;
             updated++;
         }
