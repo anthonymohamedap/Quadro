@@ -173,7 +173,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<DateTime>("Tijdstip")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Wijzigingen")
                         .IsRequired()
@@ -197,17 +197,17 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("AangemaaktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("AangenomenDoorInitialen")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
                     b.Property<DateTime?>("AfhaalDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("BestelbonDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("BestelbonNummer")
                         .IsRequired()
@@ -215,7 +215,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<DateTime?>("BijgewerktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("DocumentType")
                         .IsRequired()
@@ -227,7 +227,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("GeplandeDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("HeeftExterneFactuur")
                         .HasColumnType("boolean");
@@ -293,7 +293,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<DateTime>("VervalDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int?>("VolgNr")
                         .HasColumnType("integer");
@@ -433,7 +433,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime>("Tijdstip")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
 
@@ -454,7 +454,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("Datum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Reden")
                         .HasMaxLength(200)
@@ -477,7 +477,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("AangemaaktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("GebruikersNaam")
                         .IsRequired()
@@ -488,7 +488,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("LaatsteLogin")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("MoetWachtwoordWijzigen")
                         .HasColumnType("boolean");
@@ -573,7 +573,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(260)");
 
                     b.Property<DateTime?>("FinishedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("Inserted")
                         .HasColumnType("integer");
@@ -585,7 +585,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("StartedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -670,7 +670,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("GearchiveerdOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Gemeente")
                         .HasColumnType("text");
@@ -792,13 +792,13 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.Property<DateTime>("BesteldOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int?>("LeverancierId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("OntvangenOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Opmerking")
                         .HasMaxLength(2000)
@@ -810,7 +810,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(30)");
 
                     b.Property<DateTime?>("VerwachteLeverdatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
 
@@ -831,10 +831,10 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime?>("AfgerondOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("AfhaalDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("AnnuleerReden")
                         .HasMaxLength(300)
@@ -844,16 +844,16 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("Datum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("DeadlineDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("GeannuleerdOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("GeplandeDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int?>("GeschatteMinuten")
                         .HasColumnType("integer");
@@ -927,7 +927,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("GearchiveerdOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("HadWerkBon")
                         .HasColumnType("boolean");
@@ -950,7 +950,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<DateTime>("OfferteDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("OfferteNummer")
                         .HasColumnType("integer");
@@ -1002,7 +1002,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("AfhaalDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<decimal>("BreedteCm")
                         .HasPrecision(18, 2)
@@ -1158,7 +1158,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("AangemaaktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<decimal>("Aantal")
                         .HasPrecision(18, 2)
@@ -1177,7 +1177,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<DateTime>("Datum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<decimal>("KortingPct")
                         .HasPrecision(5, 2)
@@ -1253,10 +1253,10 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("LaatsteUpdate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("LaatsteVoorraadCheckOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Levcode")
                         .IsRequired()
@@ -1322,7 +1322,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("AangemaaktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("AlertType")
                         .IsRequired()
@@ -1339,7 +1339,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(120)");
 
                     b.Property<DateTime?>("LaatstHerinnerdOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1350,7 +1350,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("VolgendeHerinneringOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
 
@@ -1375,7 +1375,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("MutatieDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("MutatieType")
                         .IsRequired()
@@ -1421,13 +1421,13 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("AangemaaktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("AfhaalDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("BijgewerktOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("OfferteId")
                         .HasColumnType("integer");
@@ -1474,7 +1474,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime>("GearchiveerdOp")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int?>("HersteldNaarOfferteId")
                         .HasColumnType("integer");
@@ -1491,7 +1491,7 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<DateTime>("OfferteDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("OfferteId")
                         .HasColumnType("integer");
@@ -1540,16 +1540,16 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                         .HasColumnType("numeric(10,2)");
 
                     b.Property<DateTime?>("BestelDatum")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("DuurMinuten")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("GeplandTot")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("GeplandVan")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("IsBesteld")
                         .HasColumnType("boolean");

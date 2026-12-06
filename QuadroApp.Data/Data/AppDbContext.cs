@@ -456,7 +456,7 @@ namespace QuadroApp.Data
             });
 
             // ── REL-02: provider-specifieke optimistic concurrency ───────────
-            // SQLite: byte[] RowVersion via [Timestamp], beheerd door de patcher — ongewijzigd.
+            // SQLite: byte[] RowVersion, opgehoogd door SaveChangesAsync (zie hieronder).
             // PostgreSQL onderhoudt een bytea-kolom NIET automatisch, dus daar gebruiken we de
             // systeemkolom xmin als concurrency-token. Zonder dit werkt de US-38 lost-update-
             // detectie niet op PostgreSQL (byte[] verandert nooit → conflict wordt nooit gezien).
@@ -490,7 +490,15 @@ namespace QuadroApp.Data
             {
                 // SQLite: RowVersion is het token; PgVersie bestaat daar niet.
                 foreach (var clrType in bewaakt)
+                {
                     b.Entity(clrType).Ignore(nameof(Offerte.PgVersie));
+                    // SQLite hoogt RowVersion zelf nooit op: de kolom bleef NULL en de controle "iemand
+                    // anders heeft dit gewijzigd" werkte op SQLite dus nooit. Een verouderde kopie
+                    // opslaan overschreef daar stil nieuwere gegevens, terwijl PostgreSQL (xmin) een fout
+                    // gaf. Daarom hoogt SaveChangesAsync de versie nu zelf op (zie onderaan), zodat beide
+                    // databases zich gelijk gedragen en de tests zulke fouten ook op SQLite vinden.
+                    b.Entity(clrType).Property("RowVersion").IsConcurrencyToken().ValueGeneratedNever();
+                }
             }
         }
         public override async Task<int> SaveChangesAsync(CancellationToken ct = default)
@@ -510,6 +518,14 @@ namespace QuadroApp.Data
                 if (e.State == EntityState.Modified)
                     e.Entity.BijgewerktOp = DateTime.UtcNow;
             }
+
+            // SQLite: nieuwe versie voor elke bewaakte rij die bewaard wordt (de oude versie blijft de
+            // controlewaarde in de WHERE). Op PostgreSQL doet de database dat zelf via xmin.
+            if (Database.IsSqlite())
+                foreach (var e in ChangeTracker.Entries())
+                    if (e.State is EntityState.Added or EntityState.Modified
+                        && e.Metadata.FindProperty("RowVersion") is { } rv && rv.IsConcurrencyToken)
+                        e.Property("RowVersion").CurrentValue = Guid.NewGuid().ToByteArray();
 
             // US-36: audit-records opbouwen vóór de save (old→new is dan bekend).
             var audit = AuditTrailWriter.BuildEntries(ChangeTracker);

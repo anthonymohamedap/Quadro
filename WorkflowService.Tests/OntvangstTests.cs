@@ -43,7 +43,7 @@ public class OntvangstTests
             Assert.Equal(108.60m, herladen.BedragIncl);   // zelfde als de kassa-foto: 3 × 36.20
 
             var raw = await db.Database
-                .SqlQueryRaw<string>("SELECT Betaalwijze || '/' || Soort AS Value FROM Ontvangsten WHERE Id = {0}", verkoop.Id)
+                .SqlQueryRaw<string>("SELECT \"Betaalwijze\" || '/' || \"Soort\" AS \"Value\" FROM \"Ontvangsten\" WHERE \"Id\" = {0}", verkoop.Id)
                 .SingleAsync();
             Assert.Equal("Bancontact/Winkelverkoop", raw);
         }

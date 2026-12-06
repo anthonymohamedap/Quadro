@@ -301,7 +301,14 @@ public partial class OfferteWorkflowViewModel : AsyncViewModelBase
 
             await _workflow.BevestigAsync(offerteId);
 
-            await _saveAndReload();
+            // Fix (feedback Veerle 30/11): na het bevestigen enkel herladen, niet opnieuw opslaan.
+            // BevestigAsync zet de status in de database (Concept → Verzonden → Goedgekeurd), waardoor de
+            // rij een nieuwe versie krijgt. Opnieuw opslaan met de offerte uit het geheugen gebruikte nog
+            // de oude versie en de oude status: op PostgreSQL gaf dat telkens "Opslaan mislukt —
+            // gelijktijdige wijziging", op SQLite zette het de status stil terug. De offerte is net
+            // hierboven al opgeslagen, er valt dus niets meer te bewaren.
+            if (_reloadOnly is not null)
+                await _reloadOnly();
 
             await using var db = await _dbFactory.CreateDbContextAsync();
             var werkBonId = await db.WerkBonnen
