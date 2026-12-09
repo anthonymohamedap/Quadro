@@ -44,7 +44,13 @@ public sealed class ImportService : IImportService
         {
             ct.ThrowIfCancellationRequested();
             var rowNumber = int.TryParse(raw.GetValueOrDefault("__RowNumber"), out var parsedRow) ? parsedRow : 0;
-            var rowResult = new ImportRowResult<T> { RowNumber = rowNumber, Parsed = map.Create() };
+            var ingevuldeKolommen = new HashSet<string>();
+            var rowResult = new ImportRowResult<T>
+            {
+                RowNumber = rowNumber,
+                Parsed = map.Create(),
+                IngevuldeKolommen = ingevuldeKolommen
+            };
 
             foreach (var column in map.Columns)
             {
@@ -67,6 +73,8 @@ public sealed class ImportService : IImportService
                 if (rowResult.Parsed is not null)
                 {
                     map.ApplyCell(rowResult.Parsed, column.Key, cellText, rowNumber, rowResult.Issues);
+                    if (!string.IsNullOrWhiteSpace(cellText))
+                        ingevuldeKolommen.Add(column.Key);
                 }
             }
 
@@ -93,7 +101,11 @@ public sealed class ImportService : IImportService
             rows.Add(rowResult);
         }
 
-        var summary = BuildSummary(rows, 0, 0, rows.Count(r => !r.IsValid));
+        await validator.VulVoorstelAanAsync(rows, db, ct);
+        var summary = BuildSummary(rows,
+            rows.Count(r => r.Voorstel is { BestaandId: null }),
+            rows.Count(r => r.Voorstel?.BestaandId is not null),
+            rows.Count(r => !r.IsValid));
         _logger.LogInformation("Dry run finished for {EntityName}. Total={Total} Valid={Valid} Invalid={Invalid}", map.EntityName, summary.TotalRows, summary.ValidRows, summary.InvalidRows);
 
         globalIssues.Add(new ImportRowIssue { RowNumber = 0, ColumnName = "__EntityName", Message = map.EntityName, Severity = Severity.Info });

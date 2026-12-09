@@ -50,6 +50,34 @@ public sealed class CentralExcelExportServiceTests
     }
 
     [Fact]
+    public async Task ExportAsync_LijstenHeeftEenKolomVoorDeMeterprijs()
+    {
+        await using var sqlite = await DbFactoryBuilder.CreateSqliteAsync();
+        await SeedExportDataAsync(sqlite.Factory);
+        var sut = new CentralExcelExportService(sqlite.Factory);
+        var exportDirectory = CreateExportDirectory();
+
+        try
+        {
+            var result = await sut.ExportAsync(new ExportAanvraag
+            {
+                Dataset = ExcelExportDataset.Lijsten,
+                KolomSleutels = ["artikelnummer", "prijs", "inventarisKost"]
+            }, exportDirectory);
+            Assert.True(result.Success);
+
+            using var workbook = new XLWorkbook(result.BestandPad);
+            var blad = workbook.Worksheet("Lijsten");
+            Assert.Equal(new[] { "Artikelnummer", "Prijs per meter" }, blad.Row(1).CellsUsed().Select(c => c.GetString()));
+            Assert.Equal(10.5m, blad.Cell(2, 2).GetValue<decimal>());
+        }
+        finally
+        {
+            DeleteDirectory(exportDirectory);
+        }
+    }
+
+    [Fact]
     public async Task MaakConfiguratieAsync_LaadNederlandseVoorraadPreset()
     {
         await using var sqlite = await DbFactoryBuilder.CreateSqliteAsync();
@@ -60,6 +88,8 @@ public sealed class CentralExcelExportServiceTests
 
         Assert.Equal("Lijsten", configuratie.Titel);
         Assert.Contains(configuratie.Kolommen, x => x.Label == "Artikelnummer" && x.IsGeselecteerd);
+        Assert.Contains(configuratie.Kolommen, x => x.Sleutel == "prijs" && x.Label == "Prijs per meter");
+        Assert.DoesNotContain(configuratie.Kolommen, x => x.Sleutel == "inventarisKost");
         Assert.Contains(configuratie.Relaties, x => x.Sleutel == "voorraad-alerts");
         Assert.Contains(configuratie.Entiteiten, x => x.Label == "ART-001");
     }

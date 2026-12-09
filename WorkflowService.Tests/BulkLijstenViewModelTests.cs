@@ -21,6 +21,12 @@ public sealed class BulkLijstenViewModelTests
         var leverancierB = await SeedData.AddLeverancierAsync(factory, "Lev B");
         var lijst1 = await SeedData.AddTypeLijstAsync(factory, "ART-001", leverancierA.Naam);
         var lijst2 = await SeedData.AddTypeLijstAsync(factory, "ART-002", leverancierA.Naam);
+        await using (var seedDb = await factory.CreateDbContextAsync())
+        {
+            var bestaandeLijst = await seedDb.TypeLijsten.FindAsync(lijst1.Id);
+            bestaandeLijst!.InventarisKost = 48.75m;
+            await seedDb.SaveChangesAsync();
+        }
 
         var auth = new WorkflowService.Tests.TestInfrastructure.TestAuthService();
         var vm = new BulkLijstenViewModel(factory, validator, toast, auth);
@@ -52,6 +58,7 @@ public sealed class BulkLijstenViewModelTests
             Assert.Equal(4.25m, lijst.VasteKost);
             Assert.True(lijst.IsDealer);
         });
+        Assert.Equal(48.75m, lijsten.Single(l => l.Id == lijst1.Id).InventarisKost);
 
         Assert.Contains(toast.SuccessMessages, message => message.Contains("prijs per meter", System.StringComparison.OrdinalIgnoreCase));
     }

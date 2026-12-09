@@ -26,7 +26,9 @@ public partial class ImportPreviewViewModel : ObservableObject
     private ImportResult<object>? _preview;
 
     [ObservableProperty] private string? selectedFilePath;
-    [ObservableProperty] private bool isBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfirm))]
+    private bool isBusy;
     [ObservableProperty] private string progressText = "Klaar.";
     [ObservableProperty] private PreviewRowItem? selectedRow;
 
@@ -41,7 +43,7 @@ public partial class ImportPreviewViewModel : ObservableObject
     public int ValidCount => 0;
     public int TotalCount => 0;
 
-    public bool CanConfirm => _preview is not null && _preview.Summary.ValidRows > 0;
+    public bool CanConfirm => !IsBusy && _preview is not null && _preview.Summary.ValidRows > 0;
     public bool HasWarnings => WarningRows > 0 || InvalidRows > 0;
     public string SummaryText => $"Totaal: {TotalRows} — Geldig: {ValidRows} — Ongeldig: {InvalidRows} — Waarschuwingen: {WarningRows}";
     public string WarningText => "Er zijn fouten of waarschuwingen gevonden. Controleer de details per rij.";
@@ -55,6 +57,8 @@ public partial class ImportPreviewViewModel : ObservableObject
     public int PredictedInsert => _preview?.Summary.InsertCount ?? 0;
     public int PredictedUpdate => _preview?.Summary.UpdateCount ?? 0;
     public int PredictedSkipped => _preview?.Summary.SkippedCount ?? 0;
+    public bool HeeftImportVerdeling => PredictedInsert > 0 || PredictedUpdate > 0;
+    public string ImportVerdeling => $"{PredictedInsert} nieuw · {PredictedUpdate} bestaand";
 
     public ImportPreviewViewModel(
         IImportPreviewDefinition definition,
@@ -121,6 +125,12 @@ public partial class ImportPreviewViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedFilePathChanged(string? value)
+    {
+        WisVoorbeeld();
+        ProgressText = "Klaar.";
+    }
+
     [RelayCommand]
     private async Task ChooseFileAsync()
     {
@@ -136,7 +146,11 @@ public partial class ImportPreviewViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(SelectedFilePath) || !File.Exists(SelectedFilePath))
+        var pad = SelectedFilePath;
+        if (IsBusy)
+            return;
+
+        if (string.IsNullOrWhiteSpace(pad) || !File.Exists(pad))
         {
             _toastService.Warning("Kies eerst een geldig Excel-bestand.");
             return;
@@ -148,14 +162,16 @@ public partial class ImportPreviewViewModel : ObservableObject
         try
         {
             IsBusy = true;
+            WisVoorbeeld();
             ProgressText = "Voorbeeld wordt geladen...";
 
-            await using var stream = File.OpenRead(SelectedFilePath);
-            _preview = await _definition.DryRunAsync(stream, _cts.Token);
+            await using var stream = File.OpenRead(pad);
+            var voorbeeld = await _definition.DryRunAsync(stream, _cts.Token);
+            if (!string.Equals(pad, SelectedFilePath, StringComparison.Ordinal))
+                return;
 
-            Rows.Clear();
-
-            var sortedRows = _preview.Rows
+            _preview = voorbeeld;
+            var sortedRows = voorbeeld.Rows
                 .OrderBy(r => r.IsValid)        // false (fout) eerst
                 .ThenByDescending(r => r.HasWarnings) // waarschuwingen daarna
                 .ThenBy(r => r.RowNumber);      // originele volgorde behouden
@@ -164,9 +180,9 @@ public partial class ImportPreviewViewModel : ObservableObject
             {
                 var values = row.Parsed is null
                     ? new Dictionary<string, string?>()
-                    : _definition.ToDisplayMap(row.Parsed);
+                    : _definition.ToDisplayMap(row.Parsed, row.IngevuldeKolommen);
 
-                Rows.Add(new PreviewRowItem(row.RowNumber, row.IsValid, row.HasWarnings, row.Issues, values));
+                Rows.Add(new PreviewRowItem(row.RowNumber, row.IsValid, row.HasWarnings, row.Issues, values, row.Voorstel));
             }
 
             if (_preview.Summary.InvalidRows > 0)
@@ -203,7 +219,7 @@ public partial class ImportPreviewViewModel : ObservableObject
             return;
         }
 
-        if (_preview is null)
+        if (_preview is null || !CanConfirm)
         {
             _toastService.Warning("Voer eerst een voorbeeldcontrole uit.");
             return;
@@ -220,6 +236,12 @@ public partial class ImportPreviewViewModel : ObservableObject
             ProgressText = $"Import klaar. Sessie: {receipt.SessionId}";
             _toastService.Success($"Geïmporteerd: toegevoegd {receipt.Inserted}, bijgewerkt {receipt.Updated}, overgeslagen {receipt.Skipped}.");
             _close(true);
+        }
+        catch (ImportVoorbeeldVerouderdException ex)
+        {
+            WisVoorbeeld();
+            ProgressText = ex.Message;
+            _toastService.Warning(ex.Message);
         }
         catch (OperationCanceledException)
         {
@@ -243,6 +265,14 @@ public partial class ImportPreviewViewModel : ObservableObject
     [RelayCommand]
     private void CancelOperation() => _cts?.Cancel();
 
+    private void WisVoorbeeld()
+    {
+        _preview = null;
+        Rows.Clear();
+        SelectedRow = null;
+        RaiseSummaryProperties();
+    }
+
     private void RaiseSummaryProperties()
     {
         OnPropertyChanged(nameof(TotalRows));
@@ -252,6 +282,8 @@ public partial class ImportPreviewViewModel : ObservableObject
         OnPropertyChanged(nameof(PredictedInsert));
         OnPropertyChanged(nameof(PredictedUpdate));
         OnPropertyChanged(nameof(PredictedSkipped));
+        OnPropertyChanged(nameof(HeeftImportVerdeling));
+        OnPropertyChanged(nameof(ImportVerdeling));
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(HasWarnings));
         OnPropertyChanged(nameof(CanConfirm));
@@ -260,13 +292,15 @@ public partial class ImportPreviewViewModel : ObservableObject
 
 public sealed class PreviewRowItem
 {
-    public PreviewRowItem(int rowNumber, bool isValid, bool hasWarnings, IReadOnlyCollection<ImportRowIssue> issues, IReadOnlyDictionary<string, string?> values)
+    public PreviewRowItem(int rowNumber, bool isValid, bool hasWarnings, IReadOnlyCollection<ImportRowIssue> issues,
+        IReadOnlyDictionary<string, string?> values, ImportRijVoorstel? voorstel = null)
     {
         RowNumber = rowNumber;
         IsValid = isValid;
         HasWarnings = hasWarnings;
         Issues = issues;
         Values = values;
+        Voorstel = voorstel;
     }
 
     public int RowNumber { get; }
@@ -274,7 +308,18 @@ public sealed class PreviewRowItem
     public bool HasWarnings { get; }
     public IReadOnlyCollection<ImportRowIssue> Issues { get; }
     public IReadOnlyDictionary<string, string?> Values { get; }
-    public string StateLabel => IsValid ? (HasWarnings ? "WAARSCHUWING" : "GELDIG") : "FOUTEN";
+    private ImportRijVoorstel? Voorstel { get; }
+    public bool IsBestaandeRij => Voorstel?.BestaandId is not null;
+    public IReadOnlyList<ImportVeldWijziging> Wijzigingen => Voorstel?.Wijzigingen ?? [];
+    public string WijzigingenKop => Wijzigingen.Count > 0 ? "Wijzigingen bij import" : "Geen veldwijzigingen";
+    public string StateLabel => Voorstel switch
+    {
+        _ when !IsValid => "FOUTEN",
+        { BestaandId: not null } => "BESTAANDE LIJST",
+        { BestaandId: null } => "NIEUWE LIJST",
+        _ when HasWarnings => "WAARSCHUWING",
+        _ => "GELDIG"
+    };
     public string Title => $"Rij {RowNumber}";
 }
 

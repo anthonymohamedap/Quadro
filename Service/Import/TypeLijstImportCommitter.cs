@@ -20,13 +20,9 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
 
         var leveranciersByNaam = await db.Leveranciers
             .Where(l => !string.IsNullOrWhiteSpace(l.Naam))
-            .ToDictionaryAsync(l => l.Naam.Trim().ToUpper(), StringComparer.OrdinalIgnoreCase, ct);
+            .ToDictionaryAsync(l => l.Naam.Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase, ct);
 
-        var existing = await db.TypeLijsten
-            .AsTracking()
-            .Include(t => t.Leverancier)
-            .Where(t => !string.IsNullOrWhiteSpace(t.Artikelnummer))
-            .ToDictionaryAsync(t => t.Artikelnummer.Trim(), StringComparer.OrdinalIgnoreCase, ct);
+        var existing = await TypeLijstImportWijzigingen.LaadActieveLijstenAsync(db, volgWijzigingen: true, ct);
 
         foreach (var row in validRows)
         {
@@ -46,25 +42,16 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
                 continue;
             }
 
-            var leverancierNaam = NormalizeLeverancierNaam(parsed.Leverancier?.Naam);
-            if (string.IsNullOrWhiteSpace(leverancierNaam))
-            {
-                skipped++;
-                continue;
-            }
+            existing.TryGetValue(artikelnummer, out var current);
+            if (row.Voorstel is { } voorstel && voorstel.BestaandId != current?.Id)
+                throw new ImportVoorbeeldVerouderdException(artikelnummer);
 
-            if (!leveranciersByNaam.TryGetValue(leverancierNaam, out var leverancier))
+            if (current is null)
             {
-                leverancier = new Leverancier { Naam = leverancierNaam };
-                db.Leveranciers.Add(leverancier);
-                leveranciersByNaam[leverancierNaam] = leverancier;
-            }
-
-            if (!existing.TryGetValue(artikelnummer, out var current))
-            {
+                var leverancierNaam = TypeLijstImportWijzigingen.LeverancierNaam(parsed);
                 parsed.Artikelnummer = artikelnummer;
                 parsed.Levcode = (parsed.Levcode ?? string.Empty).Trim();
-                parsed.Leverancier = leverancier;
+                parsed.Leverancier = leverancierNaam.Length > 0 ? ZoekLeverancier(leverancierNaam) : null;
                 parsed.LaatsteUpdate = DateTime.UtcNow;
                 db.TypeLijsten.Add(parsed);
                 existing[artikelnummer] = parsed;
@@ -72,23 +59,28 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
                 continue;
             }
 
-            current.Leverancier = leverancier;
-            current.Levcode = (parsed.Levcode ?? string.Empty).Trim();
-            current.BreedteCm = parsed.BreedteCm;
-            current.Soort = parsed.Soort;
-            current.Opmerking = parsed.Opmerking;
-            current.VoorraadMeter = parsed.VoorraadMeter;
-            current.MinimumVoorraad = parsed.MinimumVoorraad;
-            // Een lege prijs in de file wist geen prijs die al in de app staat.
-            if (parsed.PrijsPerMeter > 0m) current.PrijsPerMeter = parsed.PrijsPerMeter;
+            var wijzigingen = TypeLijstImportWijzigingen.Bepaal(row, current, db, ZoekLeverancier);
+            if (row.Voorstel is { } getoond && !getoond.Wijzigingen.SequenceEqual(wijzigingen.Select(w => w.Veld)))
+                throw new ImportVoorbeeldVerouderdException(artikelnummer);
+
+            foreach (var wijziging in wijzigingen)
+                wijziging.Toepassen();
             current.LaatsteUpdate = DateTime.UtcNow;
             updated++;
         }
 
         await db.SaveChangesAsync(ct);
         return (inserted, updated, skipped);
-    }
 
-    private static string NormalizeLeverancierNaam(string? raw)
-        => string.IsNullOrWhiteSpace(raw) ? string.Empty : raw.Trim().ToUpperInvariant();
+        Leverancier ZoekLeverancier(string naam)
+        {
+            if (leveranciersByNaam.TryGetValue(naam, out var leverancier))
+                return leverancier;
+
+            leverancier = new Leverancier { Naam = naam };
+            db.Leveranciers.Add(leverancier);
+            leveranciersByNaam[naam] = leverancier;
+            return leverancier;
+        }
+    }
 }

@@ -55,6 +55,8 @@ public class LijstenImportPrijsPerMeterTests
         await using var bestand = LijstenExcel(("406/9N", 1.7, 4.65), ("P15COL070", 2.5, null));
         var voorbeeld = await def.DryRunAsync(bestand, CancellationToken.None);
         Assert.All(voorbeeld.Rows, r => Assert.True(r.IsValid));
+        Assert.Equal("€ 4,65", def.ToDisplayMap(voorbeeld.Rows[0].Parsed!)["Prijs per meter"]);
+        Assert.Equal("—", def.ToDisplayMap(voorbeeld.Rows[1].Parsed!)["Prijs per meter"]);
         await def.CommitAsync(voorbeeld, CancellationToken.None);
 
         await using var db = await scope.Factory.CreateDbContextAsync();
@@ -132,6 +134,34 @@ public class LijstenImportPrijsPerMeterTests
         {
             CultureInfo.CurrentCulture = vorige;
         }
+    }
+
+    [Fact]
+    public async Task Expliciete_meterprijs_krijgt_voorrang_in_een_bestand_met_beide_kolommen()
+    {
+        await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+        var svc = new ImportService(scope.Factory, new ClosedXmlExcelParser(), NullLogger<ImportService>.Instance);
+        var def = new TypeLijstImportDefinition(svc, new TypeLijstExcelMap(), new TypeLijstImportValidator(), new TypeLijstImportCommitter());
+
+        await using var oudeExport = LijstenExcel(("A1", 2, 99.95));
+        await using var bestand = new MemoryStream();
+        using (var werkmap = new XLWorkbook(oudeExport))
+        {
+            var blad = werkmap.Worksheet(1);
+            blad.Cell("L1").Value = "Prijs per meter";
+            blad.Cell("L2").Value = 4.65;
+            werkmap.SaveAs(bestand);
+        }
+        bestand.Position = 0;
+
+        var voorbeeld = await def.DryRunAsync(bestand, CancellationToken.None);
+        Assert.True(Assert.Single(voorbeeld.Rows).IsValid);
+        await def.CommitAsync(voorbeeld, CancellationToken.None);
+
+        await using var db = await scope.Factory.CreateDbContextAsync();
+        var lijst = await db.TypeLijsten.SingleAsync();
+        Assert.Equal(4.65m, lijst.PrijsPerMeter);
+        Assert.Equal(0m, lijst.InventarisKost);
     }
 
     [Fact]
