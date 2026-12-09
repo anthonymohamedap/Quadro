@@ -1,6 +1,7 @@
 using QuadroApp.Model.DB;
 using QuadroApp.Model.Import;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -10,6 +11,8 @@ namespace QuadroApp.Service.Import;
 
 public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
 {
+    private static readonly CultureInfo NlBe = CultureInfo.GetCultureInfo("nl-BE");
+
     private readonly IImportService _importService;
     private readonly IExcelMap<TypeLijst> _map;
     private readonly IImportValidator<TypeLijst> _validator;
@@ -89,6 +92,9 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             ["Levcode"] = lijst.Levcode,
             ["Type"] = lijst.Soort,
             ["Breedte (cm)"] = lijst.BreedteCm.ToString(),
+            ["Prijs per meter"] = lijst.PrijsPerMeter == 0m
+                ? "—"
+                : $"€ {lijst.PrijsPerMeter.ToString("0.00", NlBe)}",
             ["Stock"] = lijst.VoorraadMeter.ToString(),
             ["Minstock"] = lijst.MinimumVoorraad.ToString()
         };

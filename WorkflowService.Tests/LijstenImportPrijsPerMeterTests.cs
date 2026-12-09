@@ -55,6 +55,8 @@ public class LijstenImportPrijsPerMeterTests
         await using var bestand = LijstenExcel(("406/9N", 1.7, 4.65), ("P15COL070", 2.5, null));
         var voorbeeld = await def.DryRunAsync(bestand, CancellationToken.None);
         Assert.All(voorbeeld.Rows, r => Assert.True(r.IsValid));
+        Assert.Equal("€ 4,65", def.ToDisplayMap(voorbeeld.Rows[0].Parsed!)["Prijs per meter"]);
+        Assert.Equal("—", def.ToDisplayMap(voorbeeld.Rows[1].Parsed!)["Prijs per meter"]);
         await def.CommitAsync(voorbeeld, CancellationToken.None);
 
         await using var db = await scope.Factory.CreateDbContextAsync();
