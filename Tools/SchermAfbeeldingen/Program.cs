@@ -303,8 +303,23 @@ static class Schermen
         ["startklaar-klaar"] = (820, 680),
     };
 
+    static readonly Dictionary<string, int> BestelbonPdfScenarios = new()
+    {
+        ["bestelbon-pdf-twee-inlijstingen"] = 2,
+        ["bestelbon-pdf-lange-bon"] = 9,
+    };
+
     public static async Task AllesAsync(string uitvoer, HashSet<string> gekozen)
     {
+        foreach (var (naam, aantal) in BestelbonPdfScenarios.Where(s => gekozen.Count == 0 || gekozen.Contains(s.Key)))
+        {
+            var bon = BestelbonAfdrukVoorbeelden.Maak(aantal);
+            var resultaat = await new PdfBestelbonExporter().ExportAsync(bon, Path.Combine(uitvoer, naam));
+            if (!resultaat.Success)
+                throw new InvalidOperationException(resultaat.Message);
+            Console.WriteLine(resultaat.BestandPad);
+        }
+
         foreach (var (naam, maak) in Scenarios.Where(s => gekozen.Count == 0 || gekozen.Contains(s.Key)))
         {
             await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
