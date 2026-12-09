@@ -12,5 +12,7 @@ public interface IImportPreviewDefinition
     Task<QuadroApp.Model.Import.ImportResult<object>> DryRunAsync(Stream stream, CancellationToken ct);
     Task<ImportCommitReceipt> CommitAsync(QuadroApp.Model.Import.ImportResult<object> preview, CancellationToken ct);
     IReadOnlyDictionary<string, string?> ToDisplayMap(object item);
+    IReadOnlyDictionary<string, string?> ToDisplayMap(object item, IReadOnlySet<string>? ingevuldeKolommen)
+        => ToDisplayMap(item);
     string GetItemKey(object item);
 }

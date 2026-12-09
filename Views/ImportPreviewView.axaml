@@ -32,13 +32,14 @@
             Margin="0,0,0,12">
         <TextBox Grid.Column="0" MinWidth="220"
                  Watermark="Kies Excel-bestand..."
+                 IsReadOnly="{Binding IsBusy}"
                  Text="{Binding SelectedFilePath, Mode=TwoWay}"/>
         <Button Grid.Column="1" Content="Bestand kiezen" Classes="AccentBtn" Padding="12,6"
-                Command="{Binding ChooseFileCommand}"/>
+                Command="{Binding ChooseFileCommand}" IsEnabled="{Binding !IsBusy}"/>
         <Button Grid.Column="2" Content="Voorbeeld laden" Classes="AccentBtn" Padding="12,6"
-                Command="{Binding DryRunCommand}"/>
+                Command="{Binding DryRunCommand}" IsEnabled="{Binding !IsBusy}"/>
         <Button Grid.Column="3" Content="Import uitvoeren" Classes="AccentBtn" Padding="12,6"
-                Command="{Binding CommitImportCommand}"/>
+                Command="{Binding CommitImportCommand}" IsEnabled="{Binding CanConfirm}"/>
         <Button Grid.Column="4" Content="Lopende actie stoppen" Classes="GhostBtn"
                 Command="{Binding CancelOperationCommand}" IsEnabled="{Binding IsBusy}"/>
       </Grid>
@@ -51,6 +52,8 @@
             <TextBlock Text="Overzicht" Classes="h2"/>
 
             <TextBlock Text="{Binding SummaryText}" Classes="body" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding ImportVerdeling}" IsVisible="{Binding HeeftImportVerdeling}"
+                       Classes="body" FontWeight="SemiBold" TextWrapping="Wrap"/>
 
             <TextBlock Text="{Binding WarningText}" Classes="body" TextWrapping="Wrap"
                        Foreground="{DynamicResource Warning}"
@@ -111,6 +114,23 @@
       <!-- RECHTS: details geselecteerde rij -->
       <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="10">
+          <Border Classes="Card" Padding="12"
+                  IsVisible="{Binding SelectedRow.IsBestaandeRij, FallbackValue=False}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding SelectedRow.WijzigingenKop}" Classes="h3" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding SelectedRow.Wijzigingen}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="imp:ImportVeldWijziging">
+                    <StackPanel Spacing="2" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Veld}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Overgang}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
           <Border Classes="Card" Padding="12">
             <StackPanel>
               <TextBlock Text="Rijproblemen" Classes="h3" Margin="0,0,0,8"/>

@@ -17,10 +17,6 @@ namespace QuadroApp.Service;
 
 public sealed class PdfBestelbonExporter : IBestelbonExporter
 {
-    private const float Margin = 36;
-    private const float ItemHeightEstimate = 140;
-    private const float FooterReserve = 230;
-
     // ── Openingsuren — één plek om aan te passen ──────────────────────────────
     // Bevestigd door Veerle (mail 04/12/2026): zaterdag tot 16u, niet 17u.
     private const string OpeningsUren =
@@ -69,22 +65,22 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
         {
             container.Page(page =>
             {
-                page.Margin(Margin);
+                page.MarginHorizontal(36);
+                page.MarginVertical(24);
                 page.Size(PageSizes.A4);
                 page.DefaultTextStyle(x => x.FontSize(11));
 
                 page.Content().Column(col =>
                 {
-                    col.Spacing(5);
+                    col.Spacing(4);
 
                     DrawHeader(col, bestelbon, logoBytes);
                     DrawKlantHeader(col, bestelbon);
                     DrawSpecialeMededeling(col, bestelbon.Opmerking);
 
-                    float currentY = 335;   // grotere kop (logo 105 i.p.v. 70)
-                    for (var i = 0; i < items.Count; i++)
+                    foreach (var item in items)
                     {
-                        DrawItemBlock(col, items[i], i + 1, ref currentY);
+                        DrawItemBlock(col, item);
                     }
 
                     DrawTotals(col, brutoExcl, brutoBtw, bestelbon.TotaalInclBtw, voorschot, teBetalenBijAfhalen, bestelbon.IsBtwVrijgesteld, bestelbon.KortingPct, bestelbon.KortingBedragExcl, betalingen, isBetaald);
@@ -185,15 +181,11 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
     }
 
     // ═══════════════════ ITEM BLOK ═══════════════════
-    private static void DrawItemBlock(ColumnDescriptor col, RenderItem item, int index, ref float currentY)
+    private static void DrawItemBlock(ColumnDescriptor col, RenderItem item)
     {
-        if (currentY + ItemHeightEstimate > PageSizes.A4.Height - FooterReserve)
-        {
-            col.Item().PageBreak();
-            currentY = 120;
-        }
-
-        col.Item().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(block =>
+        // QuestPDF schuift een blok dat niet past door als er weinig ruimte over is.
+        // Een uitzonderlijk lang blok kan wel over meerdere pagina's lopen.
+        col.Item().PaddingBottom(3).EnsureSpace(260).Border(1).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(block =>
         {
             block.Spacing(2);
 
@@ -293,9 +285,6 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
                 r.ConstantItem(130).AlignRight().Text(Eur(item.ItemTotal)).SemiBold();
             });
         });
-
-        col.Item().PaddingBottom(3);
-        currentY += ItemHeightEstimate;
     }
 
     // ═══════════════════ TOTALEN ═══════════════════
@@ -323,7 +312,7 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
         var heeftKorting = kortingPct > 0m && kortingBedragIncl > 0m;
         var brutoIncl = Math.Round(brutoExcl + brutoBtw, 2);
 
-        col.Item().PaddingTop(6).Column(totaalCol =>
+        col.Item().EnsureSpace(60).PaddingTop(4).Column(totaalCol =>
         {
             totaalCol.Spacing(2);
 
@@ -406,7 +395,7 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
 
     private static void DrawSignature(ColumnDescriptor col)
     {
-        col.Item().PaddingTop(10).Text("VOOR AKKOORD : ______________________");
+        col.Item().PaddingTop(6).Text("VOOR AKKOORD : ______________________");
     }
 
     // ═══════════════════ FOOTER met logo's ═══════════════════
@@ -417,14 +406,14 @@ public sealed class PdfBestelbonExporter : IBestelbonExporter
             // Logo-rij onderaan — guild (Commended Framer) links, hib rechts
             if (hibLogo is not null || guildLogo is not null)
             {
-                col.Item().PaddingBottom(6).Row(row =>
+                col.Item().PaddingBottom(4).Row(row =>
                 {
                     row.RelativeItem();
                     if (guildLogo is not null)
-                        row.ConstantItem(55).Height(45).Image(guildLogo).FitArea();
+                        row.ConstantItem(55).Height(40).Image(guildLogo).FitArea();
                     row.ConstantItem(14);
                     if (hibLogo is not null)
-                        row.ConstantItem(55).Height(45).Image(hibLogo).FitArea();
+                        row.ConstantItem(55).Height(40).Image(hibLogo).FitArea();
                     row.RelativeItem();
                 });
             }

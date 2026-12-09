@@ -41,11 +41,8 @@
                 <TextBlock Text="Voorraad" Classes="label"/>
                 <NumericUpDown Value="{Binding VoorraadMeter}" Increment="0.5"/>
 
-                <TextBlock Text="InventarisKost" Classes="label"/>
-                <NumericUpDown Value="{Binding InventarisKost}" Increment="0.1"/>
-
-                <TextBlock Text="PrijsPerMeter" Classes="label"/>
-                <NumericUpDown Value="{Binding PrijsPerMeter}" Increment="0.1"/>
+                <TextBlock Text="Prijs per meter" Classes="label"/>
+                <NumericUpDown Value="{Binding PrijsPerMeter}" Increment="0.1" FormatString="0.00"/>
 
                 <TextBlock Text="Winstfactor (leeg = gebruik standaard)" Classes="label" TextWrapping="Wrap"/>
                 <NumericUpDown Value="{Binding WinstFactor}" Increment="0.1" Minimum="0" Watermark="Standaard"/>

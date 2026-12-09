@@ -1,6 +1,7 @@
 using QuadroApp.Model.DB;
 using QuadroApp.Model.Import;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -10,6 +11,8 @@ namespace QuadroApp.Service.Import;
 
 public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
 {
+    private static readonly CultureInfo NlBe = CultureInfo.GetCultureInfo("nl-BE");
+
     private readonly IImportService _importService;
     private readonly IExcelMap<TypeLijst> _map;
     private readonly IImportValidator<TypeLijst> _validator;
@@ -37,7 +40,9 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             var converted = new ImportRowResult<object>
             {
                 RowNumber = r.RowNumber,
-                Parsed = r.Parsed
+                Parsed = r.Parsed,
+                IngevuldeKolommen = r.IngevuldeKolommen,
+                Voorstel = r.Voorstel
             };
             converted.Issues.AddRange(r.Issues);
             return converted;
@@ -56,7 +61,9 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
         var typedRows = preview.Rows.Select(r => new ImportRowResult<TypeLijst>
         {
             RowNumber = r.RowNumber,
-            Parsed = r.Parsed as TypeLijst
+            Parsed = r.Parsed as TypeLijst,
+            IngevuldeKolommen = r.IngevuldeKolommen,
+            Voorstel = r.Voorstel
         }).ToList();
 
         foreach (var pair in preview.Rows.Zip(typedRows))
@@ -74,7 +81,9 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
         return await _importService.CommitAsync(typedPreview, _committer, ct);
     }
 
-    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item)
+    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item) => ToDisplayMap(item, null);
+
+    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item, IReadOnlySet<string>? ingevuldeKolommen)
     {
         var lijst = item as TypeLijst;
         if (lijst is null)
@@ -88,10 +97,15 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             ["Leverancier"] = lijst.Leverancier?.Naam,
             ["Levcode"] = lijst.Levcode,
             ["Type"] = lijst.Soort,
-            ["Breedte (cm)"] = lijst.BreedteCm.ToString(),
-            ["Stock"] = lijst.VoorraadMeter.ToString(),
-            ["Minstock"] = lijst.MinimumVoorraad.ToString()
+            ["Breedte (cm)"] = ToonGetal(nameof(TypeLijst.BreedteCm), lijst.BreedteCm.ToString(NlBe)),
+            ["Prijs per meter"] = lijst.PrijsPerMeter == 0m && ingevuldeKolommen is null
+                ? "—"
+                : ToonGetal(nameof(TypeLijst.PrijsPerMeter), $"€ {lijst.PrijsPerMeter.ToString("0.00##########################", NlBe)}"),
+            ["Stock"] = ToonGetal(nameof(TypeLijst.VoorraadMeter), lijst.VoorraadMeter.ToString(NlBe)),
+            ["Minstock"] = ToonGetal(nameof(TypeLijst.MinimumVoorraad), lijst.MinimumVoorraad.ToString(NlBe))
         };
+
+        string ToonGetal(string kolom, string waarde) => ingevuldeKolommen?.Contains(kolom) == false ? "—" : waarde;
     }
 
     public string GetItemKey(object item)
