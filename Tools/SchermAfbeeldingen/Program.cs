@@ -123,6 +123,13 @@ static class Schermen
             return await DossierAsync(f, 423);
         },
         ["koppelen"] = _ => Task.FromResult<Control>(KoppelVenster(fout: false)),
+        ["aanmelden-opstart"] = _ => Task.FromResult<Control>(new QuadroApp.MainWindow
+        {
+            DataContext = new MainWindowViewModel(new TestNavigationService(), new TestToastService(), new TestAuthService())
+            {
+                LoginGebruikersnaam = "admin"
+            }
+        }),
         ["koppelen-fout"] = async _ =>
         {
             var venster = KoppelVenster(fout: true);
@@ -276,6 +283,7 @@ static class Schermen
         ["dossier-2-maand"] = (1440, 1300),
         ["planning-dagdetail"] = (560, 640),
         ["koppelen"] = (560, 380),
+        ["aanmelden-opstart"] = (1040, 720),
         ["koppelen-fout"] = (560, 440),
         ["planning-weekdetail"] = (560, 640),
         ["startklaar"] = (820, 680),
@@ -860,6 +868,7 @@ sealed class RenderApp : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        Styles.Add(new Huskui.Avalonia.HuskuiTheme());
         Styles.Add(new StyleInclude(new Uri("avares://QuadroApp/"))
         {
             Source = new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")   // zoals App.axaml: anders renderen DataGrids leeg

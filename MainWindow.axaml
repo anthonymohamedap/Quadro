@@ -91,33 +91,41 @@
 							   FontSize="22" FontWeight="Bold"
 							   HorizontalAlignment="Center"
 							   Foreground="#444A50"/>
-					<TextBlock Text="Meld je aan om verder te gaan"
-							   FontSize="13" Opacity="0.7"
-							   HorizontalAlignment="Center"/>
-					<TextBox x:Name="UserBox"
-							 Watermark="Gebruikersnaam"
-							 Text="{Binding LoginGebruikersnaam}"/>
-					<TextBox x:Name="PwdBox"
-							 Watermark="Wachtwoord"
-							 PasswordChar="●"
-							 Text="{Binding LoginWachtwoord}">
-						<TextBox.KeyBindings>
-							<KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/>
-						</TextBox.KeyBindings>
-					</TextBox>
-					<TextBlock Text="{Binding LoginFout}"
-							   Foreground="#C0392B"
-							   FontSize="12"
-							   TextWrapping="Wrap"
-							   IsVisible="{Binding LoginFout, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-					<Button Content="Aanmelden"
-							Command="{Binding LoginCommand}"
-							HorizontalAlignment="Stretch"
-							HorizontalContentAlignment="Center"
-							Background="#F5C242"
-							Foreground="#444A50"
-							FontWeight="SemiBold"
-							Padding="0,10"/>
+					<TextBlock Text="{Binding Opstartmelding}"
+							   IsVisible="{Binding !KanAanmelden}"
+							   Foreground="{DynamicResource TextSecondary}"
+							   HorizontalAlignment="Center"
+							   TextAlignment="Center"
+							   TextWrapping="Wrap"/>
+					<StackPanel IsVisible="{Binding KanAanmelden}" Spacing="12">
+						<TextBlock Text="Meld je aan om verder te gaan"
+								   FontSize="13" Opacity="0.7"
+								   HorizontalAlignment="Center"/>
+						<TextBox x:Name="UserBox"
+								 Watermark="Gebruikersnaam"
+								 Text="{Binding LoginGebruikersnaam}"/>
+						<TextBox x:Name="PwdBox"
+								 Watermark="Wachtwoord"
+								 PasswordChar="●"
+								 Text="{Binding LoginWachtwoord}">
+							<TextBox.KeyBindings>
+								<KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/>
+							</TextBox.KeyBindings>
+						</TextBox>
+						<TextBlock Text="{Binding LoginFout}"
+								   Foreground="#C0392B"
+								   FontSize="12"
+								   TextWrapping="Wrap"
+								   IsVisible="{Binding LoginFout, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+						<Button Content="Aanmelden"
+								Command="{Binding LoginCommand}"
+								HorizontalAlignment="Stretch"
+								HorizontalContentAlignment="Center"
+								Background="#F5C242"
+								Foreground="#444A50"
+								FontWeight="SemiBold"
+								Padding="0,10"/>
+					</StackPanel>
 				</StackPanel>
 			</Border>
 		</Border>

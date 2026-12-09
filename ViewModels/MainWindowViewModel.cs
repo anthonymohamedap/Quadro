@@ -49,6 +49,8 @@ namespace QuadroApp.ViewModels
             {
                 _isInitializing = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(KanAanmelden));
+                LoginCommand.NotifyCanExecuteChanged();
 
                 // Pas ná DB-initialisatie (migraties + startup-taken) naar Home navigeren.
                 // Anders bevraagt het dashboard de database terwijl migraties nog lopen —
@@ -69,8 +71,18 @@ namespace QuadroApp.ViewModels
         public string? InitError
         {
             get => _initError;
-            internal set { _initError = value; OnPropertyChanged(); }
+            internal set
+            {
+                _initError = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(KanAanmelden));
+                OnPropertyChanged(nameof(Opstartmelding));
+                LoginCommand.NotifyCanExecuteChanged();
+            }
         }
+
+        public bool KanAanmelden => !IsInitializing && InitError is null;
+        public string Opstartmelding => InitError ?? "Database wordt voorbereid…";
 
         public MainWindowViewModel(
             INavigationService nav,
@@ -82,7 +94,7 @@ namespace QuadroApp.ViewModels
             _auth = auth;
 
             GoLeveranciersCommand = new AsyncRelayCommand(() => _nav.NavigateToAsync<LeveranciersViewModel>());
-            LoginCommand = new AsyncRelayCommand(LoginAsync);
+            LoginCommand = new AsyncRelayCommand(LoginAsync, () => KanAanmelden);
             VergrendelCommand = new RelayCommand(Vergrendel);
 
             _nav.CurrentViewModelChanged += vm => CurrentViewModel = vm;
@@ -156,6 +168,8 @@ namespace QuadroApp.ViewModels
 
         private async System.Threading.Tasks.Task LoginAsync()
         {
+            if (!KanAanmelden) return;
+
             LoginFout = null;
             var fout = await _auth.LoginAsync(LoginGebruikersnaam, LoginWachtwoord);
             if (fout is not null)
