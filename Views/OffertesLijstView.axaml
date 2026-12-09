@@ -3,7 +3,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:QuadroApp.Views.Controls"
     xmlns:vm="using:QuadroApp.ViewModels"
-    xmlns:m="clr-namespace:QuadroApp.Model.DB;assembly=QuadroApp.Data"
     xmlns:conv="using:QuadroApp.Converters"
     xmlns:sv="clr-namespace:QuadroApp.Service.Verkoop"
     x:Class="QuadroApp.Views.OffertesLijstView"
@@ -21,136 +20,97 @@
         <!-- Star-rij zodat de lijst de resthoogte vult en zelf scrolt -->
         <Grid Grid.Row="1" Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="12">
 
-            <StackPanel Spacing="2">
-                <TextBlock Text="Verkopen" Classes="h1" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Offertes, werkbonnen en bestelbonnen op één plek. Dubbelklik of &quot;Openen&quot; opent de verkoop."
-                           Classes="body" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-            </StackPanel>
+            <TextBlock Text="Verkopen" Classes="h1" TextTrimming="CharacterEllipsis"/>
 
-            <!-- Toolbar: wrapt op smalle vensters -->
-            <!-- US-84: tabbladen per fase, met aantal -->
-            <ListBox Grid.Row="1"
-                     ItemsSource="{Binding Tabs}"
-                     SelectedItem="{Binding GeselecteerdeTab, Mode=TwoWay}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                <ListBox.Styles>
-                    <Style Selector="ListBoxItem">
-                        <Setter Property="Padding" Value="12,6"/>
-                        <Setter Property="Margin" Value="0,0,6,0"/>
-                        <Setter Property="CornerRadius" Value="8"/>
-                    </Style>
-                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-                        <Setter Property="Background" Value="{DynamicResource BrandDark}"/>
-                    </Style>
-                    <Style Selector="ListBoxItem:selected TextBlock">
-                        <Setter Property="Foreground" Value="{DynamicResource TextOnDark}"/>
-                    </Style>
-                </ListBox.Styles>
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:FaseTab">
-                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10">
-                <TextBox MinWidth="260"
-                         VerticalAlignment="Top"
-                         Watermark="Zoek op nummer, klant of bestelbonnr…"
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBox Watermark="Zoek op klant, verkoopnummer of bestelbonnummer"
                          Text="{Binding Zoekterm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
-                <CheckBox Grid.Column="2" Content="Zoek in alle tabbladen"
-                          IsChecked="{Binding ZoekInAlle, Mode=TwoWay}"
-                          VerticalAlignment="Top" Margin="0,4,0,0"/>
-
-                <!-- Jaar-filter -->
                 <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding Fasefilters}"
+                          SelectedItem="{Binding GeselecteerdeFasefilter, Mode=TwoWay}"
+                          MinWidth="155" AutomationProperties.Name="Fasefilter">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VerkoopFaseFilter">
+                            <TextBlock Text="{Binding Titel}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ComboBox Grid.Column="2"
                           ItemsSource="{Binding BeschikbareJaren}"
                           SelectedItem="{Binding GeselecteerdJaar, Mode=TwoWay}"
-                          MinWidth="100"
-                          VerticalAlignment="Top">
+                          MinWidth="100" AutomationProperties.Name="Jaarfilter">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Converter={StaticResource JaarConv}}"/>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-
-                <WrapPanel Grid.Column="3" VerticalAlignment="Top">
-                    <Button Content="Openen"
-                            Command="{Binding OpenCommand}"
-                            Classes="AccentBtn"
-                            Padding="10,5"
-                            Margin="0,0,8,6"
-                            ToolTip.Tip="Open de geselecteerde verkoop (of dubbelklik op een rij)"/>
-                    <Button Content="&#x21BB; Vernieuwen"
-                            Command="{Binding LoadCommand}"
-                            CornerRadius="6"
-                            Padding="10,5"
-                            Margin="0,0,8,6"/>
-                    <Button Content="+ Nieuwe verkoop"
-                            Command="{Binding NewCommand}"
-                            Classes="MainBtn"
-                            Margin="0,0,8,6"/>
-                    <Button Content="Naar archief"
-                            Command="{Binding DeleteCommand}"
-                            Background="{DynamicResource StatPurpleText}"
-                            Foreground="{DynamicResource TextOnDark}"
-                            CornerRadius="6"
-                            Padding="10,5"
-                            FontWeight="SemiBold"
-                            Margin="0,0,8,6"/>
-                    <Button Content="Archief bekijken"
-                            Command="{Binding OpenArchiefCommand}"
-                            Background="{DynamicResource BrandDark}"
-                            Foreground="{DynamicResource TextOnDark}"
-                            CornerRadius="6"
-                            Padding="10,5"
-                            FontWeight="SemiBold"
-                            Margin="0,0,8,6"/>
-                    <!-- US-89: zoals in de Werkbonnenlijst -->
-                    <Button Content="Planning openen"
-                            Command="{Binding OpenPlanningCommand}"
-                            IsVisible="{Binding IsWerkbonTab}"
-                            CornerRadius="6"
-                            Padding="10,5"
-                            Margin="0,0,8,6"
-                            ToolTip.Tip="Planning van de werkbon van de geselecteerde verkoop"/>
-                    <Button Content="Weeklijst afdrukken"
-                            Command="{Binding OpenWeekLijstCommand}"
-                            IsVisible="{Binding IsWerkbonTab}"
-                            CornerRadius="6"
-                            Padding="10,5"
-                            Margin="0,0,0,6"/>
-                </WrapPanel>
             </Grid>
+
+            <WrapPanel Grid.Row="2">
+                <Button Content="Openen"
+                        Command="{Binding OpenCommand}"
+                        Classes="AccentBtn"
+                        Padding="10,5"
+                        Margin="0,0,8,6"
+                        ToolTip.Tip="Open de geselecteerde verkoop (of dubbelklik op een rij)"/>
+                <Button Content="&#x21BB; Vernieuwen"
+                        Command="{Binding LoadCommand}"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        Margin="0,0,8,6"/>
+                <Button Content="+ Nieuwe verkoop"
+                        Command="{Binding NewCommand}"
+                        Classes="MainBtn"
+                        Margin="0,0,8,6"/>
+                <Button Content="Naar archief"
+                        Command="{Binding DeleteCommand}"
+                        Background="{DynamicResource StatPurpleText}"
+                        Foreground="{DynamicResource TextOnDark}"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        FontWeight="SemiBold"
+                        Margin="0,0,8,6"/>
+                <Button Content="Archief bekijken"
+                        Command="{Binding OpenArchiefCommand}"
+                        Background="{DynamicResource BrandDark}"
+                        Foreground="{DynamicResource TextOnDark}"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        FontWeight="SemiBold"
+                        Margin="0,0,8,6"/>
+                <Button Content="Planning openen"
+                        Command="{Binding OpenPlanningCommand}"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        Margin="0,0,8,6"
+                        ToolTip.Tip="Planning van de werkbon van de geselecteerde verkoop"/>
+                <Button Content="Weeklijst afdrukken"
+                        Command="{Binding OpenWeekLijstCommand}"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        Margin="0,0,0,6"/>
+            </WrapPanel>
 
             <Grid Grid.Row="3"
-                  ColumnDefinitions="1*,2.2*,1*,2.2*,1*,1*,1.1*"
+                  ColumnDefinitions="2.4*,1*,2.7*,1.05*,1*,1.1*"
                   ColumnSpacing="8"
                   Margin="16,0,16,0">
-                <TextBlock Text="Nr."          Grid.Column="0" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Klant"        Grid.Column="1" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Datum"        Grid.Column="2" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Fase"         Grid.Column="3" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Bestelbon"    Grid.Column="4" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Afhalen"      Grid.Column="5" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="Totaal incl." Grid.Column="6" Classes="label" Foreground="{DynamicResource TextHeading}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Klant en nummer" Grid.Column="0" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Datum"           Grid.Column="1" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Fase"            Grid.Column="2" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Bestelbon"       Grid.Column="3" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Afhalen"         Grid.Column="4" Classes="label" Foreground="{DynamicResource TextHeading}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Totaal incl."    Grid.Column="5" Classes="label" Foreground="{DynamicResource TextHeading}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
             </Grid>
 
-            <Border Grid.Row="4"
-                    BorderBrush="{DynamicResource BorderSubtle}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Background="{DynamicResource Surface}">
-
+            <Panel Grid.Row="4">
+                <Border BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Background="{DynamicResource Surface}"/>
                 <ListBox x:Name="OffertesList"
                          ItemsSource="{Binding FilteredOffertes}"
                          SelectedItem="{Binding SelectedOfferte, Mode=TwoWay}"
@@ -158,39 +118,44 @@
                          Background="Transparent"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          DoubleTapped="OffertesList_DoubleTapped">
-
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Margin" Value="0,0,0,1"/>
+                            <Setter Property="Padding" Value="10,6"/>
+                            <Setter Property="MinHeight" Value="55"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        </Style>
+                    </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="sv:VerkoopOverzichtRegel">
-                            <Grid ColumnDefinitions="1*,2.2*,1*,2.2*,1*,1*,1.1*"
+                            <Grid ColumnDefinitions="2.4*,1*,2.7*,1.05*,1*,1.1*"
                                   VerticalAlignment="Center"
                                   ColumnSpacing="8">
 
-                                <TextBlock Grid.Column="0"
-                                           Text="{Binding NummerTekst}"
-                                           Classes="h3"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-
-                                <StackPanel Grid.Column="1">
+                                <StackPanel>
                                     <TextBlock Classes="h3"
                                                Text="{Binding KlantNaam}"
                                                ToolTip.Tip="{Binding KlantNaam}"
                                                TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding NummerTekst}" FontWeight="SemiBold"
+                                               ToolTip.Tip="{Binding NummerTekst}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Classes="body"
                                                Foreground="{DynamicResource TextSecondary}"
+                                               IsVisible="{Binding KlantEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding KlantEmail}"
                                                Text="{Binding KlantEmail}"/>
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="2"
+                                <TextBlock Grid.Column="1"
                                            Text="{Binding Datum, StringFormat='{}{0:dd/MM/yyyy}'}"
                                            Foreground="{DynamicResource TextPrimary}"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
 
-                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding FaseTekst}"
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding FaseTekst}" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding FaseTekst}"/>
@@ -203,20 +168,20 @@
                                                ToolTip.Tip="{Binding WerkbonInfo}"/>
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="4"
+                                <TextBlock Grid.Column="3"
                                            Text="{Binding BestelbonKolomTekst}"
                                            Foreground="{DynamicResource TextPrimary}"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
 
-                                <TextBlock Grid.Column="5"
+                                <TextBlock Grid.Column="4"
                                            Text="{Binding AfhaalDatum, StringFormat='{}{0:dd/MM/yyyy}'}"
                                            IsVisible="{Binding ToontAfhaalDatum}"
                                            Foreground="{DynamicResource TextPrimary}"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
 
-                                <TextBlock Grid.Column="6"
+                                <TextBlock Grid.Column="5"
                                            Text="{Binding TotaalIncl, StringFormat='€ {0:0.00}'}"
                                            Foreground="{DynamicResource TextPrimary}"
                                            VerticalAlignment="Center"
@@ -227,7 +192,10 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-            </Border>
+                <TextBlock Text="Geen verkopen gevonden." IsVisible="{Binding IsLeeg}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextSecondary}"/>
+            </Panel>
 
             <TextBlock Grid.Row="5"
                        Text="{Binding FilteredOffertes.Count, StringFormat='Aantal verkopen: {0}'}"

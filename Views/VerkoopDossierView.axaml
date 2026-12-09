@@ -141,7 +141,7 @@
                             ToolTip.Tip="Bestelbon, betalingen en afdrukken van deze verkoop. Is er nog geen bon, dan wordt er een voorlopige gemaakt."/>
 
                     <!-- Menu ⋯ -->
-                    <Button Grid.Column="3" Content="⋯" VerticalAlignment="Top" Padding="12,4" CornerRadius="6"
+                    <Button x:Name="MeerActiesKnop" Grid.Column="3" Content="⋯ Meer acties" VerticalAlignment="Top" Padding="12,4" CornerRadius="6"
                             ToolTip.Tip="Meer acties">
                         <Button.Flyout>
                             <MenuFlyout>
@@ -158,6 +158,9 @@
                                           IsVisible="{Binding Stap1.KanTerugNaarVerzonden, FallbackValue=False}"/>
                                 <MenuItem Header="Ontgrendelen" Command="{Binding Stap1.OntgrendelenCommand, FallbackValue={x:Null}}"
                                           IsVisible="{Binding Stap1.IsOntgrendelenZichtbaar, FallbackValue=False}"/>
+                                <MenuItem Header="Werkbon afdrukken" Command="{Binding WerkbonAfdrukkenCommand}"
+                                          IsVisible="{Binding KanWerkbonAfdrukken}"
+                                          ToolTip.Tip="PDF in Documenten › QuadroApp › Werkbonnen, opent in het printvenster van het systeem"/>
                                 <MenuItem Header="Werkbon afdrukken met prijzen" Command="{Binding WerkbonAfdrukkenMetPrijzenCommand}"
                                           IsVisible="{Binding KanWerkbonAfdrukken}"/>
                                 <MenuItem Header="Lijsten bestellen…" Command="{Binding OpenWerkBonCommand}"
@@ -447,10 +450,6 @@
                     <!-- US-93: stap 2 en 3 — rechtstreeks naar Klaar om af te halen, met reden -->
                     <Button Content="⤼ Stap overslaan" Command="{Binding StapOverslaanCommand}"
                             IsVisible="{Binding KanOverslaan}" Padding="12,6" CornerRadius="6"/>
-                    <!-- US-94: werkbon voor het atelier (zonder prijzen), vanaf stap 2 -->
-                    <Button Content="🖨 Werkbon afdrukken" Command="{Binding WerkbonAfdrukkenCommand}"
-                            IsVisible="{Binding KanWerkbonAfdrukken}" Padding="12,6" CornerRadius="6"
-                            ToolTip.Tip="PDF in Documenten › QuadroApp › Werkbonnen, opent in het printvenster van het systeem"/>
                     <!-- US-93: bestelbon afdrukken in elke status (zoals op het scherm Bestelbonnen) -->
                     <Button Content="🖨 Bestelbon afdrukken" Command="{Binding BestelbonDetail.AfdrukkenCommand, FallbackValue={x:Null}}"
                             IsVisible="{Binding IsStap45Zichtbaar}" IsEnabled="{Binding HeeftBestelbonDetail}"

@@ -221,7 +221,7 @@ public sealed class OntvangstService : IOntvangstService
         var bestelbon = await ZoekBestelbonAsync(db, werkBon, tracked: false);
         if (bestelbon is null) return null;
 
-        return new AfrekenStand(bestelbon.Id, bestelbon.BestelbonNummer, await BerekenStandAsync(db, bestelbon.Id));
+        return new AfrekenStand(bestelbon.Id, bestelbon.NummerLabel, await BerekenStandAsync(db, bestelbon.Id));
     }
 
     public async Task<AfrekenStand> AfrekenenBijAfhalingAsync(int werkBonId, decimal bedragIncl, DateTime datum, Betaalwijze betaalwijze)
@@ -273,7 +273,7 @@ public sealed class OntvangstService : IOntvangstService
         }
 
         await db.SaveChangesAsync();
-        return new AfrekenStand(bestelbon.Id, bestelbon.BestelbonNummer, nieuw);
+        return new AfrekenStand(bestelbon.Id, bestelbon.NummerLabel, nieuw);
     }
 
     private static Task<Bestelbon?> ZoekBestelbonAsync(AppDbContext db, WerkBon werkBon, bool tracked)

@@ -47,6 +47,7 @@ public sealed class BetalingsOverzichtService : IBetalingsOverzichtService
                 o.Omschrijving,
                 o.OfferteId,
                 BestelbonNummer = o.Bestelbon != null ? o.Bestelbon.BestelbonNummer : null,
+                BestelbonVolgNr = o.Bestelbon != null ? o.Bestelbon.VolgNr : null,
                 BestelbonJaar = o.Bestelbon != null ? (int?)o.Bestelbon.Jaar : null,
                 BestelbonFactuur = o.Bestelbon != null && o.Bestelbon.HeeftExterneFactuur,
                 OfferteNummer = o.Offerte != null ? (int?)o.Offerte.OfferteNummer : null
@@ -60,15 +61,15 @@ public sealed class BetalingsOverzichtService : IBetalingsOverzichtService
             .Distinct()
             .ToList();
 
-        var bonPerOfferte = new Dictionary<int, (string Nummer, int Jaar, bool Factuur)>();
+        var bonPerOfferte = new Dictionary<int, (string Nummer, int? VolgNr, int Jaar, bool Factuur)>();
         if (offerteIdsZonderBon.Count > 0)
         {
             var bons = await db.Bestelbonnen.AsNoTracking()
                 .Where(f => f.OfferteId.HasValue && offerteIdsZonderBon.Contains(f.OfferteId.Value))
-                .Select(f => new { OfferteId = f.OfferteId!.Value, f.BestelbonNummer, f.Jaar, f.HeeftExterneFactuur })
+                .Select(f => new { OfferteId = f.OfferteId!.Value, f.BestelbonNummer, f.VolgNr, f.Jaar, f.HeeftExterneFactuur })
                 .ToListAsync();
             foreach (var b in bons)
-                bonPerOfferte[b.OfferteId] = (b.BestelbonNummer, b.Jaar, b.HeeftExterneFactuur);
+                bonPerOfferte[b.OfferteId] = (b.BestelbonNummer, b.VolgNr, b.Jaar, b.HeeftExterneFactuur);
         }
 
         var regels = ontvangsten.Select(o =>
@@ -79,7 +80,7 @@ public sealed class BetalingsOverzichtService : IBetalingsOverzichtService
 
             if (o.BestelbonNummer is not null)
             {
-                bon = o.BestelbonNummer;
+                bon = VerkoopNummer.Tekst(o.OfferteNummer ?? 0, o.BestelbonVolgNr is null ? null : o.BestelbonNummer);
                 jaar = o.BestelbonJaar;
                 factuur = o.BestelbonFactuur;
             }
@@ -87,7 +88,7 @@ public sealed class BetalingsOverzichtService : IBetalingsOverzichtService
             {
                 if (bonPerOfferte.TryGetValue(offerteId, out var b))
                 {
-                    bon = b.Nummer;
+                    bon = VerkoopNummer.Tekst(o.OfferteNummer ?? 0, b.VolgNr is null ? null : b.Nummer);
                     jaar = b.Jaar;
                     factuur = b.Factuur;
                 }

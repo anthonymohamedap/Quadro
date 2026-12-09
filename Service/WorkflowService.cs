@@ -40,7 +40,9 @@ namespace QuadroApp.Service
 
             public Task HerberekenTotalenAsync(int bestelbonId) => Task.CompletedTask;
 
-            public Task KenVolgnummerToeBijBevestigingAsync(int offerteId) => Task.CompletedTask;
+            public Task MaakVoorlopigeBestelbonBijBevestigingAsync(int offerteId) => Task.CompletedTask;
+
+            public Task BewaarPlanningAsync(AppDbContext db, WerkBon werkBon) => db.SaveChangesAsync();
         }
 
         private sealed class FallbackStockService : IStockService
@@ -254,9 +256,9 @@ namespace QuadroApp.Service
                 await _stock.ReserveStockForWerkBonAsync(createdWerkBonId);
             }
 
-            // Een voorlopige bestelbon (prijsvoorstel) krijgt pas bij de bevestiging zijn volgnummer.
+            // Er is al een klantbon beschikbaar zodra de werkbon ontstaat. De planning nummert hem.
             if (newStatus == OfferteStatus.Goedgekeurd)
-                await _bestelbonWorkflow.KenVolgnummerToeBijBevestigingAsync(offerteId);
+                await _bestelbonWorkflow.MaakVoorlopigeBestelbonBijBevestigingAsync(offerteId);
 
             _logger.LogInformation(
                 "Offerte {OfferteId} status changed from {OldStatus} to {NewStatus} at {Timestamp}",

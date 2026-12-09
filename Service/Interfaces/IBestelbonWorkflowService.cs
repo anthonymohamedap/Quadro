@@ -1,5 +1,6 @@
 ﻿using QuadroApp.Model.DB;
 using System.Threading.Tasks;
+using QuadroApp.Data;
 
 namespace QuadroApp.Service.Interfaces;
 
@@ -14,6 +15,8 @@ public interface IBestelbonWorkflowService
     Task SaveDraftAsync(Bestelbon bestelbon);
     Task HerberekenTotalenAsync(int bestelbonId);
 
-    /// <summary>Een voorlopige bestelbon (zonder volgnummer) krijgt bij de bevestiging van de offerte zijn volgnummer.</summary>
-    Task KenVolgnummerToeBijBevestigingAsync(int offerteId);
+    Task MaakVoorlopigeBestelbonBijBevestigingAsync(int offerteId);
+
+    /// <summary>Bewaart de geplande taken samen met het definitieve nummer in dezelfde context.</summary>
+    Task BewaarPlanningAsync(AppDbContext db, WerkBon werkBon);
 }

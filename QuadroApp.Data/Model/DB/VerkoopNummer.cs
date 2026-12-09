@@ -3,7 +3,7 @@ namespace QuadroApp.Model.DB;
 /// <summary>
 /// Het ene nummer dat Veerle per verkoop ziet (offerte, werkbon, bestelbon). Achter de schermen blijven
 /// offertenummer (412) en bestelbonnummer (2026-19) apart bestaan; op het scherm en op papier staat:
-/// het bestelbonnummer zodra de klant akkoord ging, daarvoor "voorlopig · 412".
+/// het bestelbonnummer zodra de eerste planning is opgeslagen, daarvoor "voorlopig · 412".
 /// </summary>
 public static class VerkoopNummer
 {
