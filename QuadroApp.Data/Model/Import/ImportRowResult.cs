@@ -8,6 +8,7 @@ public sealed class ImportRowResult<T>
     public int RowNumber { get; init; }
     public T? Parsed { get; set; }
     public IReadOnlySet<string>? IngevuldeKolommen { get; init; }
+    public ImportRijVoorstel? Voorstel { get; set; }
     public List<ImportRowIssue> Issues { get; } = new();
 
     public bool IsValid => Issues.All(i => i.Severity != Severity.Error);

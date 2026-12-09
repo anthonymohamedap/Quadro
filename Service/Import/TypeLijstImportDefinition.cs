@@ -41,7 +41,8 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             {
                 RowNumber = r.RowNumber,
                 Parsed = r.Parsed,
-                IngevuldeKolommen = r.IngevuldeKolommen
+                IngevuldeKolommen = r.IngevuldeKolommen,
+                Voorstel = r.Voorstel
             };
             converted.Issues.AddRange(r.Issues);
             return converted;
@@ -61,7 +62,8 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
         {
             RowNumber = r.RowNumber,
             Parsed = r.Parsed as TypeLijst,
-            IngevuldeKolommen = r.IngevuldeKolommen
+            IngevuldeKolommen = r.IngevuldeKolommen,
+            Voorstel = r.Voorstel
         }).ToList();
 
         foreach (var pair in preview.Rows.Zip(typedRows))
@@ -79,7 +81,9 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
         return await _importService.CommitAsync(typedPreview, _committer, ct);
     }
 
-    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item)
+    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item) => ToDisplayMap(item, null);
+
+    public IReadOnlyDictionary<string, string?> ToDisplayMap(object item, IReadOnlySet<string>? ingevuldeKolommen)
     {
         var lijst = item as TypeLijst;
         if (lijst is null)
@@ -93,13 +97,15 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             ["Leverancier"] = lijst.Leverancier?.Naam,
             ["Levcode"] = lijst.Levcode,
             ["Type"] = lijst.Soort,
-            ["Breedte (cm)"] = lijst.BreedteCm.ToString(),
-            ["Prijs per meter"] = lijst.PrijsPerMeter == 0m
+            ["Breedte (cm)"] = ToonGetal(nameof(TypeLijst.BreedteCm), lijst.BreedteCm.ToString(NlBe)),
+            ["Prijs per meter"] = lijst.PrijsPerMeter == 0m && ingevuldeKolommen is null
                 ? "—"
-                : $"€ {lijst.PrijsPerMeter.ToString("0.00", NlBe)}",
-            ["Stock"] = lijst.VoorraadMeter.ToString(),
-            ["Minstock"] = lijst.MinimumVoorraad.ToString()
+                : ToonGetal(nameof(TypeLijst.PrijsPerMeter), $"€ {lijst.PrijsPerMeter.ToString("0.00##########################", NlBe)}"),
+            ["Stock"] = ToonGetal(nameof(TypeLijst.VoorraadMeter), lijst.VoorraadMeter.ToString(NlBe)),
+            ["Minstock"] = ToonGetal(nameof(TypeLijst.MinimumVoorraad), lijst.MinimumVoorraad.ToString(NlBe))
         };
+
+        string ToonGetal(string kolom, string waarde) => ingevuldeKolommen?.Contains(kolom) == false ? "—" : waarde;
     }
 
     public string GetItemKey(object item)

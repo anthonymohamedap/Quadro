@@ -661,6 +661,7 @@ static class Schermen
 
     static async Task<Control> LijstenImportvoorbeeldAsync(IDbContextFactory<AppDbContext> f)
     {
+        await TestGegevens.SeedLijstenImportvoorbeeldAsync(f);
         var pad = TestGegevens.MaakLijstenImportbestand();
         try
         {
@@ -673,7 +674,7 @@ static class Schermen
                 SelectedFilePath = pad
             };
             await vm.DryRunCommand.ExecuteAsync(null);
-            vm.SelectedRow = vm.Rows.Single(rij => rij.RowNumber == 3);
+            vm.SelectedRow = vm.Rows.Single(rij => rij.RowNumber == 2);
             return new ImportPreviewView { DataContext = vm };
         }
         finally
@@ -733,6 +734,21 @@ static class Schermen
 /// 398 (afgehaald en betaald).</summary>
 static partial class TestGegevens
 {
+    public static async Task SeedLijstenImportvoorbeeldAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        db.TypeLijsten.Add(new TypeLijst
+        {
+            Artikelnummer = "DEMO-HOU-01",
+            Levcode = "HOU-01",
+            Soort = "HOU",
+            BreedteCm = 2.5m,
+            VoorraadMeter = 9m,
+            PrijsPerMeter = 3.20m
+        });
+        await db.SaveChangesAsync();
+    }
+
     public static string MaakLijstenImportbestand()
     {
         var pad = Path.Combine(Path.GetTempPath(), $"lijsten-voorbeeld-{Guid.NewGuid():N}.xlsx");
@@ -746,7 +762,7 @@ static partial class TestGegevens
         blad.Cell("F1").Value = "Inventariskost";
 
         blad.Cell("A2").Value = "DEMO-HOU-01";
-        blad.Cell("B2").Value = "Demoleverancier";
+        blad.Cell("B2").Value = "DEM";
         blad.Cell("C2").Value = "HOU";
         blad.Cell("D2").Value = 2.5;
         blad.Cell("E2").Value = 12.5;
