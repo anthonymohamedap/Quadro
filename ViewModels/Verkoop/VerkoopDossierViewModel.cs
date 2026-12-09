@@ -696,7 +696,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     {
         // US-95: bestelbon en betalingen van deze verkoop (vervangt het scherm Bestelbonnen), in elke stap.
         // De knop staat altijd in de kop: is er nog geen bon, dan maken we nu een voorlopige aan
-        // (zonder nummer; het volgnummer komt zoals voorheen pas bij de bevestiging van de offerte).
+        // De voorlopige bon krijgt een volgnummer zodra de eerste planning wordt opgeslagen.
         await BewaarStap1Async();
         if (_bestelbon is null)
         {

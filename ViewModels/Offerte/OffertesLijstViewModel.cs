@@ -13,11 +13,8 @@ using System.Threading.Tasks;
 
 namespace QuadroApp.ViewModels;
 
-/// <summary>US-84 — één tabblad van de offertelijst, met het aantal offertes in die fase.</summary>
-public sealed record FaseTab(VerkoopFase Fase, string Titel, int Aantal)
-{
-    public string Label => $"{Titel} ({Aantal})";
-}
+/// <summary>Een optionele beperking van de verkooplijst tot één fase.</summary>
+public sealed record VerkoopFaseFilter(VerkoopFase? Fase, string Titel);
 
 public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializable
 {
@@ -34,26 +31,19 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
     private List<VerkoopOverzichtRegel> _alle = new();
     public ObservableCollection<VerkoopOverzichtRegel> FilteredOffertes { get; } = new();
 
-    // ── US-84: tabbladen per fase ────────────────────────────────────────────
-    private static readonly (VerkoopFase Fase, string Titel)[] TabDefinities =
-    {
-        (VerkoopFase.OpenOffertes, "Open offertes"),
-        (VerkoopFase.LopendeWerkbonnen, "Lopende werkbonnen"),
-        (VerkoopFase.KlaarOmAfTeHalen, "Klaar om af te halen"),
-        (VerkoopFase.Afgerond, "Afgerond"),
-        (VerkoopFase.Geannuleerd, "Geannuleerd")
-    };
+    private static readonly IReadOnlyList<VerkoopFaseFilter> FaseOpties = Array.AsReadOnly<VerkoopFaseFilter>(
+    [
+        new(null, "Alle fases"),
+        new(VerkoopFase.OpenOffertes, "Open offertes"),
+        new(VerkoopFase.LopendeWerkbonnen, "Lopende werkbonnen"),
+        new(VerkoopFase.KlaarOmAfTeHalen, "Klaar om af te halen"),
+        new(VerkoopFase.Afgerond, "Afgerond"),
+        new(VerkoopFase.Geannuleerd, "Geannuleerd")
+    ]);
 
-    public ObservableCollection<FaseTab> Tabs { get; } = new();
+    public IReadOnlyList<VerkoopFaseFilter> Fasefilters => FaseOpties;
 
-    /// <summary>Standaard "Open offertes" (AC 2).</summary>
-    [ObservableProperty] private VerkoopFase geselecteerdeFase = VerkoopFase.OpenOffertes;
-
-    /// <summary>Zoeken over alle tabbladen heen in plaats van enkel in het gekozen tabblad.</summary>
-    [ObservableProperty] private bool zoekInAlle;
-
-    private bool _syncingTab;
-    [ObservableProperty] private FaseTab? geselecteerdeTab;
+    [ObservableProperty] private VerkoopFaseFilter? geselecteerdeFasefilter = FaseOpties[0];
 
     public bool IsLeeg => FilteredOffertes.Count == 0;
 
@@ -63,7 +53,10 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
     /// <summary>0 = alle jaren.</summary>
     [ObservableProperty] private int geselecteerdJaar = 0;
 
-    [ObservableProperty] private VerkoopOverzichtRegel? selectedOfferte;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenPlanningCommand))]
+    private VerkoopOverzichtRegel? selectedOfferte;
     [ObservableProperty] private string? zoekterm;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string? foutmelding;
@@ -94,21 +87,7 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
 
     partial void OnZoektermChanged(string? value) => ApplyFilter();
     partial void OnGeselecteerdJaarChanged(int value) => ApplyFilter();
-    partial void OnGeselecteerdeFaseChanged(VerkoopFase value)
-    {
-        ApplyFilter();
-        OnPropertyChanged(nameof(IsWerkbonTab));
-    }
-
-    /// <summary>US-89 — tabblad "Lopende werkbonnen": ook Planning en Werklijst van een week (zoals de Werkbonnenlijst).</summary>
-    public bool IsWerkbonTab => GeselecteerdeFase == VerkoopFase.LopendeWerkbonnen;
-    partial void OnZoekInAlleChanged(bool value) => ApplyFilter();
-
-    partial void OnGeselecteerdeTabChanged(FaseTab? value)
-    {
-        if (_syncingTab || value is null) return;
-        GeselecteerdeFase = value.Fase;
-    }
+    partial void OnGeselecteerdeFasefilterChanged(VerkoopFaseFilter? value) => ApplyFilter();
 
     // ── Laden ────────────────────────────────────────────────────────────────
 
@@ -117,9 +96,7 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
     {
         if (IsBusy) return;
 
-        // Onthoud huidige selectie zodat we die na het herladen kunnen herstellen.
-        var previousId = SelectedOfferte?.OfferteId;
-
+        var huidigId = SelectedOfferte?.OfferteId;
         try
         {
             IsBusy = true;
@@ -135,15 +112,13 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
                 .OrderByDescending(y => y)
                 .ToList();
 
+            var huidigJaar = GeselecteerdJaar;
             BeschikbareJaren.Clear();
             BeschikbareJaren.Add(0); // "Alle jaren"
             foreach (var j in jaren) BeschikbareJaren.Add(j);
+            GeselecteerdJaar = jaren.Contains(huidigJaar) ? huidigJaar : 0;
 
-            ApplyFilter();
-
-            // Herstel selectie na herladen (nieuwe objectinstanties, zelfde Id).
-            if (previousId.HasValue)
-                SelectedOfferte = FilteredOffertes.FirstOrDefault(o => o.OfferteId == previousId.Value);
+            ApplyFilter(huidigId);
         }
         catch (Exception ex)
         {
@@ -155,45 +130,34 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
         finally { IsBusy = false; }
     }
 
-    private void ApplyFilter()
+    private void ApplyFilter(int? huidigId = null)
     {
         var binnenJaar = _alle.AsEnumerable();
         if (GeselecteerdJaar > 0)
             binnenJaar = binnenJaar.Where(o => o.Datum.Year == GeselecteerdJaar);
-        var jaarLijst = binnenJaar.ToList();
 
-        // Tabbladen met aantallen (binnen het gekozen jaar).
-        _syncingTab = true;
-        try
-        {
-            Tabs.Clear();
-            foreach (var (fase, titel) in TabDefinities)
-                Tabs.Add(new FaseTab(fase, titel, jaarLijst.Count(o => o.Fase == fase)));
-            GeselecteerdeTab = Tabs.FirstOrDefault(t => t.Fase == GeselecteerdeFase);
-        }
-        finally { _syncingTab = false; }
-
+        huidigId ??= SelectedOfferte?.OfferteId;
         FilteredOffertes.Clear();
-        foreach (var o in Filter(jaarLijst, GeselecteerdeFase, Zoekterm, ZoekInAlle))
+        foreach (var o in Filter(binnenJaar, GeselecteerdeFasefilter?.Fase, Zoekterm))
             FilteredOffertes.Add(o);
+        SelectedOfferte = huidigId.HasValue
+            ? FilteredOffertes.FirstOrDefault(o => o.OfferteId == huidigId.Value)
+            : null;
         OnPropertyChanged(nameof(IsLeeg));
     }
 
-    /// <summary>US-84 — zoeken binnen het gekozen tabblad, of in alle tabbladen als <paramref name="zoekInAlle"/>
-    /// aan staat en er een zoekterm is. Zoekt op offertenummer, klantnaam en bestelbonnummer (US-89).</summary>
+    /// <summary>Zoekt op nummer of klantnaam, binnen een fase als die gekozen is.</summary>
     public static IEnumerable<VerkoopOverzichtRegel> Filter(
-        IEnumerable<VerkoopOverzichtRegel> regels, VerkoopFase fase, string? zoekterm, bool zoekInAlle)
+        IEnumerable<VerkoopOverzichtRegel> regels, VerkoopFase? fase, string? zoekterm)
     {
         var term = zoekterm?.Trim();
-        var heeftTerm = !string.IsNullOrWhiteSpace(term);
+        var q = fase is null ? regels : regels.Where(o => o.Fase == fase.Value);
 
-        var q = zoekInAlle && heeftTerm ? regels : regels.Where(o => o.Fase == fase);
-
-        if (heeftTerm)
+        if (!string.IsNullOrEmpty(term))
             q = q.Where(o =>
-                o.OfferteNummer.ToString().Contains(term!, StringComparison.OrdinalIgnoreCase) ||
-                o.KlantNaam.Contains(term!, StringComparison.OrdinalIgnoreCase) ||
-                (o.BestelbonNummer ?? "").Contains(term!, StringComparison.OrdinalIgnoreCase));
+                o.NummerTekst.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                o.OfferteNummer.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                o.KlantNaam.Contains(term, StringComparison.OrdinalIgnoreCase));
 
         return q;
     }
@@ -203,18 +167,17 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
     [RelayCommand]
     private async Task NewAsync() => await _offerteNav.NieuweVerkoopAsync();   // fix 08/11: in het dossier
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(KanOpenen))]
     private async Task OpenAsync()
     {
         if (SelectedOfferte is null) return;
         await _offerteNav.OpenVerkoopAsync(SelectedOfferte.OfferteId);   // US-95: het dossier is de standaard
     }
 
-
-    // ── US-89: knoppen van de Werkbonnenlijst ────────────────────────────────
+    private bool KanOpenen() => SelectedOfferte is not null;
 
     /// <summary>Planning openen voor de werkbon van de gekozen verkoop (zelfde venster als in Werkbonnen).</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(KanPlanningOpenen))]
     private async Task OpenPlanningAsync()
     {
         if (SelectedOfferte?.WerkBonId is not int werkBonId || _werkBonWorkflow is null || _workflow is null)
@@ -223,11 +186,15 @@ public partial class OffertesLijstViewModel : ObservableObject, IAsyncInitializa
             return;
         }
 
-        // US-92: planning als pagina; "Terug" komt terug in deze lijst (zelfde tabblad, herlaadt).
+        // US-92: planning als pagina; "Terug" komt terug in deze lijst met dezelfde filters.
         var lijst = this;
         await PlanningPaginaViewModel.ToonAsync(_nav, _dbFactory, _werkBonWorkflow, _toast, _workflow,
             werkBonId, () => _nav.NavigateToAsync(lijst));
     }
+
+    private bool KanPlanningOpenen() =>
+        SelectedOfferte is { WerkBonId: not null, Fase: VerkoopFase.LopendeWerkbonnen }
+        && _werkBonWorkflow is not null && _workflow is not null;
 
     /// <summary>Werklijst van een week (US-98), opent op de huidige week.</summary>
     [RelayCommand]

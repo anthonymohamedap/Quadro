@@ -9,7 +9,7 @@ using Xunit;
 
 namespace WorkflowService.Tests;
 
-/// <summary>US-84 — offertelijst opgesplitst per fase.</summary>
+/// <summary>Verkoopoverzicht met een optioneel fasefilter.</summary>
 public class OffertelijstPerFaseTests
 {
     [Theory]
@@ -72,13 +72,22 @@ public class OffertelijstPerFaseTests
         Assert.StartsWith("Afgehaald — nog € 16", rest.FaseTekst);
         Assert.True(rest.ToontAfhaalDatum);
         Assert.Equal(new DateTime(2026, 10, 14), rest.AfhaalDatum);
+
+        var vm = new OffertesLijstViewModel(scope.Factory, new OpnameNavigatie(), new TestDialogService(),
+            new TestNavigationService(), new TestToastService(),
+            new QuadroApp.Service.OfferteArchiefService(scope.Factory, new TestAuthService(),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<QuadroApp.Service.OfferteArchiefService>.Instance),
+            new VerkoopOverzichtService(scope.Factory));
+        await vm.InitializeAsync();
+        Assert.Null(vm.GeselecteerdeFasefilter?.Fase);
+        Assert.Equal(new[] { 419, 398 }, vm.FilteredOffertes.Select(r => r.OfferteNummer));
     }
 
     private static VerkoopOverzichtRegel Regel(int nr, string klant, OfferteStatus status, WerkBonStatus? wb = null)
         => new(nr, nr, klant, null, DateTime.Today, 10m, null, VerkoopStapResolver.Bepaal(status, wb, null, 10m));
 
     [Fact]
-    public void Zoeken_binnen_tabblad_of_in_alle()
+    public void Zoeken_in_alle_fases_of_binnen_een_gekozen_fase()
     {
         var regels = new[]
         {
@@ -88,15 +97,16 @@ public class OffertelijstPerFaseTests
         };
 
         Assert.Equal(new[] { 419, 418 },
-            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, null, zoekInAlle: false).Select(r => r.OfferteNummer));
+            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, null).Select(r => r.OfferteNummer));
         Assert.Equal(new[] { 418 },
-            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "quadro", zoekInAlle: false).Select(r => r.OfferteNummer));
+            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "quadro").Select(r => r.OfferteNummer));
         Assert.Equal(new[] { 412, 418 },
-            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "quadro", zoekInAlle: true).Select(r => r.OfferteNummer));
+            OffertesLijstViewModel.Filter(regels, null, "quadro").Select(r => r.OfferteNummer));
         Assert.Equal(new[] { 412 },
-            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "412", zoekInAlle: true).Select(r => r.OfferteNummer));
-        // Zonder zoekterm toont "zoek in alle" gewoon het gekozen tabblad.
-        Assert.Equal(2, OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "", zoekInAlle: true).Count());
+            OffertesLijstViewModel.Filter(regels, null, "412").Select(r => r.OfferteNummer));
+        Assert.Equal(new[] { 412 },
+            OffertesLijstViewModel.Filter(regels, null, "voorlopig · 412").Select(r => r.OfferteNummer));
+        Assert.Equal(regels.Length, OffertesLijstViewModel.Filter(regels, null, "").Count());
     }
 
     [Fact]
@@ -109,7 +119,7 @@ public class OffertelijstPerFaseTests
         };
 
         Assert.Equal(new[] { 422 },
-            OffertesLijstViewModel.Filter(regels, VerkoopFase.OpenOffertes, "2026-21", zoekInAlle: true).Select(r => r.OfferteNummer));
+            OffertesLijstViewModel.Filter(regels, null, "2026-21").Select(r => r.OfferteNummer));
     }
 
     [Fact]

@@ -49,7 +49,13 @@ static class Schermen
 {
     static readonly Dictionary<string, Func<IDbContextFactory<AppDbContext>, Task<Control>>> Scenarios = new()
     {
-        ["offertelijst"] = f => OffertelijstAsync(f, VerkoopFase.OpenOffertes),
+        ["offertelijst"] = async f =>
+        {
+            await TestGegevens.SeedVandaagAsync(f);
+            await Breng412NaarAsync(f, VerkoopStap.InProductie);
+            await TestGegevens.SeedAfgeslotenVerkopenAsync(f);
+            return await OffertelijstAsync(f);
+        },
         ["offertelijst-werkbonnen"] = f => OffertelijstAsync(f, VerkoopFase.LopendeWerkbonnen),
         ["offertelijst-klaar"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await OffertelijstAsync(f, VerkoopFase.KlaarOmAfTeHalen); },
         ["planning-pagina"] = PlanningPaginaAsync,
@@ -117,6 +123,13 @@ static class Schermen
             return await DossierAsync(f, 423);
         },
         ["koppelen"] = _ => Task.FromResult<Control>(KoppelVenster(fout: false)),
+        ["aanmelden-opstart"] = _ => Task.FromResult<Control>(new QuadroApp.MainWindow
+        {
+            DataContext = new MainWindowViewModel(new TestNavigationService(), new TestToastService(), new TestAuthService())
+            {
+                LoginGebruikersnaam = "admin"
+            }
+        }),
         ["koppelen-fout"] = async _ =>
         {
             var venster = KoppelVenster(fout: true);
@@ -171,11 +184,21 @@ static class Schermen
             await Task.Delay(300);
             return new VerkoopDossierView { DataContext = vm };
         },
-        ["dossier-2-na-bevestigen"] = f => DossierAsync(f, 419, daarna: async vm =>
+        ["dossier-2-na-bevestigen"] = f => DossierAsync(f, 419, daarna: BevestigMetWerkbonAsync),
+        ["dossier-2-na-eerste-planning"] = f => DossierAsync(f, 419, daarna: async vm =>
         {
-            await vm.HoofdKnopCommand.ExecuteAsync(null);   // Bevestigen → Werkbon
-            for (var i = 0; i < 50 && vm.Info?.Huidig != QuadroApp.Service.Verkoop.VerkoopStap.Werkbon; i++) await Task.Delay(100);
+            await BevestigMetWerkbonAsync(vm);
+            var planner = vm.Planner!;
+            var dag = planner.Dagen.First(d => d.KanPlannen && d.Datum >= DateTime.Today);
+            planner.KiesDagCommand.Execute(dag);
+            planner.Regels.First().IsSelected = true;
+            await planner.PlanOpDagCommand.ExecuteAsync(null);
+            for (var i = 0; i < 50 && !ToontDefinitieveBestelbon(vm); i++)
+                await Task.Delay(100);
+            if (!ToontDefinitieveBestelbon(vm))
+                throw new InvalidOperationException("Na plannen toont het dossier geen definitief nummer.");
         }),
+        ["dossier-2-meer-acties"] = f => DossierAsync(f, 419, daarna: BevestigMetWerkbonAsync),
         ["lijsten-bestellen"] = async f =>
         {
             await Breng412NaarAsync(f, QuadroApp.Service.Verkoop.VerkoopStap.Werkbon);
@@ -260,6 +283,7 @@ static class Schermen
         ["dossier-2-maand"] = (1440, 1300),
         ["planning-dagdetail"] = (560, 640),
         ["koppelen"] = (560, 380),
+        ["aanmelden-opstart"] = (1040, 720),
         ["koppelen-fout"] = (560, 440),
         ["planning-weekdetail"] = (560, 640),
         ["startklaar"] = (820, 680),
@@ -275,13 +299,13 @@ static class Schermen
             var scherm = await maak(scope.Factory);
             var pad = Path.Combine(uitvoer, naam + ".png");
             var (b, h) = Formaten.GetValueOrDefault(naam, (1440, 900));
-            await RenderAsync(scherm, pad, b, h);
+            await RenderAsync(scherm, pad, b, h, naam == "dossier-2-meer-acties" ? "MeerActiesKnop" : null);
             Console.WriteLine(pad);
         }
     }
 
     /// <summary>Toont het scherm in een venster van 1440×900 (zoals op de Mac) en bewaart een PNG.</summary>
-    public static async Task RenderAsync(Control scherm, string pad, int breedte = 1440, int hoogte = 900)
+    public static async Task RenderAsync(Control scherm, string pad, int breedte = 1440, int hoogte = 900, string? menuKnop = null)
     {
         // Een eigen venster (bv. het bestelbon-voorbeeld) wordt zelf getoond.
         var venster = scherm as Window ?? new Window { Content = scherm };
@@ -289,6 +313,12 @@ static class Schermen
         venster.Height = hoogte;
         venster.Show();
         Dispatcher.UIThread.RunJobs();
+        if (menuKnop is not null)
+        {
+            var knop = scherm.FindControl<Button>(menuKnop)
+                ?? throw new InvalidOperationException($"Menuknop {menuKnop} niet gevonden.");
+            knop.Flyout!.ShowAt(knop);
+        }
         await Task.Delay(200);
         Dispatcher.UIThread.RunJobs();
         venster.CaptureRenderedFrame()!.Save(pad);
@@ -337,12 +367,17 @@ static class Schermen
     }
 
     /// <summary>US-93 — workflow met bestelbon-service (zoals in de app), voor de stappen 3–5.</summary>
-    static QuadroApp.Service.WorkflowService VolledigeWorkflow(IDbContextFactory<AppDbContext> f)
+    static BestelbonWorkflowService MaakBestelbonWorkflow(IDbContextFactory<AppDbContext> f)
     {
         var auth = new TestAuthService();
         var pricing = new PricingService(f, new PricingSettingsProvider(f), new PricingEngine(), NullLogger<PricingService>.Instance);
+        return new BestelbonWorkflowService(f, pricing, auth);
+    }
+
+    static QuadroApp.Service.WorkflowService VolledigeWorkflow(IDbContextFactory<AppDbContext> f)
+    {
         return new QuadroApp.Service.WorkflowService(f, NullLogger<QuadroApp.Service.WorkflowService>.Instance, new TestToastService(),
-            new BestelbonWorkflowService(f, pricing, auth));
+            MaakBestelbonWorkflow(f));
     }
 
     /// <summary>US-93 — verkoop 412 door de echte stappen brengen: plannen, productie, klaar, afhalen, betalen.</summary>
@@ -360,7 +395,7 @@ static class Schermen
         var dag = DateTime.Today.AddDays(1);
         while (dag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) dag = dag.AddDays(1);
         foreach (var id in regels)
-            await new WerkBonWorkflowService(f, wf).PlanRegelMetDagCapaciteitAsync(wbId, id, dag, 45, 480, "Trouwfoto");
+            await new WerkBonWorkflowService(f, wf, MaakBestelbonWorkflow(f)).PlanRegelMetDagCapaciteitAsync(wbId, id, dag, 45, 480, "Trouwfoto");
         if (stap < QuadroApp.Service.Verkoop.VerkoopStap.InProductie) return;
         await dossier.StartProductieAsync(offerteId);
         if (stap < QuadroApp.Service.Verkoop.VerkoopStap.KlaarOmAfTeHalen) return;
@@ -375,15 +410,26 @@ static class Schermen
         if (afgerond) await dossier.MaakMomentopnameAsync(offerteId);
     }
 
-    static async Task<Control> OffertelijstAsync(IDbContextFactory<AppDbContext> f, VerkoopFase tabblad)
+    static async Task<Control> OffertelijstAsync(IDbContextFactory<AppDbContext> f, VerkoopFase? fase = null)
     {
         var vm = new OffertesLijstViewModel(f, new GeenOfferteNavigatie(), new TestDialogService(),
             new TestNavigationService(), new TestToastService(),
             new OfferteArchiefService(f, new TestAuthService(), NullLogger<OfferteArchiefService>.Instance), new VerkoopOverzichtService(f));
         await vm.LoadAsync();
-        vm.GeselecteerdeFase = tabblad;
+        vm.GeselecteerdeFasefilter = vm.Fasefilters.Single(optie => optie.Fase == fase);
         return new OffertesLijstView { DataContext = vm };
     }
+
+    static async Task BevestigMetWerkbonAsync(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm)
+    {
+        await vm.HoofdKnopCommand.ExecuteAsync(null);
+        for (var i = 0; i < 50 && vm.Planner is null; i++)
+            await Task.Delay(100);
+    }
+
+    static bool ToontDefinitieveBestelbon(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm) =>
+        vm.Chips.Any(c => c.Bestaat && c.Tekst.StartsWith("Bestelbon ", StringComparison.Ordinal)
+            && c.Tekst != "Bestelbon voorlopig");
 
     /// <summary>US-90 — het verkoopdossier op de huidige stap (of een vorige, terug gekeken).</summary>
     static async Task<Control> DossierAsync(IDbContextFactory<AppDbContext> f, int offerteNummer,
@@ -395,7 +441,7 @@ static class Schermen
         var id = await db.Offertes.Where(o => o.OfferteNummer == offerteNummer).Select(o => o.Id).SingleAsync();
         var vm = new QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel(f, new VerkoopOverzichtService(f),
             new QuadroApp.Service.Verkoop.VerkoopDossierService(f, wf), new TestNavigationService(), new GeenOfferteNavigatie(),
-            wf, new WerkBonWorkflowService(f, wf), new TestDialogService(), toast,
+            wf, new WerkBonWorkflowService(f, wf, MaakBestelbonWorkflow(f)), new TestDialogService(), toast,
             ontvangsten: MaakOntvangsten(f), services: new OfferteVmProvider(f));
         await vm.ReceiveAsync(id);
         await vm.InitializeAsync();
@@ -750,6 +796,24 @@ static partial class TestGegevens
         await db.SaveChangesAsync();
     }
 
+    public static async Task SeedAfgeslotenVerkopenAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var afgerond = await db.Offertes.SingleAsync(o => o.OfferteNummer == 405);
+        afgerond.Status = OfferteStatus.Betaald;
+        var bon = await db.Bestelbonnen.SingleAsync(b => b.OfferteId == afgerond.Id);
+        bon.Status = BestelbonStatus.Betaald;
+
+        db.Offertes.Add(new Offerte
+        {
+            OfferteNummer = 425,
+            Datum = DateTime.Today.AddDays(-4),
+            Klant = new Klant { Voornaam = "Rita", Achternaam = "Dubois" },
+            Status = OfferteStatus.Geannuleerd
+        });
+        await db.SaveChangesAsync();
+    }
+
     public static async Task SeedVandaagAsync(IDbContextFactory<AppDbContext> f)
     {
         await using var db = await f.CreateDbContextAsync();
@@ -804,6 +868,7 @@ sealed class RenderApp : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        Styles.Add(new Huskui.Avalonia.HuskuiTheme());
         Styles.Add(new StyleInclude(new Uri("avares://QuadroApp/"))
         {
             Source = new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")   // zoals App.axaml: anders renderen DataGrids leeg

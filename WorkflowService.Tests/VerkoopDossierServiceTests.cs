@@ -59,7 +59,7 @@ public class VerkoopDossierServiceTests
         await using var check = await f.CreateDbContextAsync();
         var werkBonId = await check.WerkBonnen.Where(w => w.OfferteId == offerteId).Select(w => w.Id).SingleAsync();
         var regelIds = await check.OfferteRegels.Where(r => r.OfferteId == offerteId).OrderBy(r => r.Id).Select(r => r.Id).ToArrayAsync();
-        return new Opstelling(scope, workflow, new WerkBonWorkflowService(f, workflow), new VerkoopDossierService(f, workflow, new TestAuthService()),
+        return new Opstelling(scope, workflow, new WerkBonWorkflowService(f, workflow, bestelbon), new VerkoopDossierService(f, workflow, new TestAuthService()),
             offerteId, werkBonId, regelIds);
     }
 
@@ -102,6 +102,7 @@ public class VerkoopDossierServiceTests
         await dossier.InitializeAsync();
 
         Assert.Equal(VerkoopStap.Werkbon, dossier.Info!.Huidig);
+        Assert.StartsWith("Verkoop voorlopig · 423", dossier.Titel);
         Assert.True(dossier.IsPlanningZichtbaar);
         Assert.False(dossier.ToontPlanningKnop);
         Assert.Contains(dossier.Meldingen, m => m.StartsWith("Plan eerst"));
@@ -114,6 +115,7 @@ public class VerkoopDossierServiceTests
         Assert.DoesNotContain(dossier.Meldingen, m => m.StartsWith("Plan eerst"));
         Assert.DoesNotContain(dossier.Meldingen, m => m.Contains("afhaaldatum"));   // = laatste plandag (US-27)
         Assert.Equal(VerkoopStap.Werkbon, dossier.Info!.Huidig);                     // inplannen ≠ start productie
+        Assert.StartsWith($"Verkoop {DateTime.Today.Year}-1 ·", dossier.Titel);
         Assert.Equal((OfferteStatus.Goedgekeurd, WerkBonStatus.Gepland), await StatusAsync(o));
     }
 
@@ -165,6 +167,11 @@ public class VerkoopDossierServiceTests
 
         await planner.VerwijderTaakCommand.ExecuteAsync(planner.Regels[0]);
         Assert.Equal("2 nog te plannen", planner.KopRechts);
+        await using (var db = await f.CreateDbContextAsync())
+        {
+            Assert.Empty(await db.WerkTaken.ToListAsync());
+            Assert.Equal(1, (await db.Bestelbonnen.SingleAsync()).VolgNr);
+        }
 
         // Een lange inlijsting wordt over twee dagen verdeeld: beide delen zichtbaar, ✕ per deel.
         await o.WerkBonWorkflow.PlanRegelMetDagCapaciteitAsync(o.WerkBonId, o.RegelIds[1], VolgendeMaandag(), 600, 480, "Inlijsting 2");
@@ -298,7 +305,8 @@ public class VerkoopDossierServiceTests
         await PlanAsync(o, o.RegelIds[0]);
 
         var data = await PdfWerkBonExporter.LeesAsync(o.Scope.Factory, o.WerkBonId);
-        Assert.Equal("2026-1", data.Nummer);                                    // één nummer per verkoop
+        var verwachtNummer = $"{DateTime.Today.Year}-1";
+        Assert.Equal(verwachtNummer, data.Nummer);                               // één nummer per verkoop
         Assert.StartsWith("Sofie Claes", data.KlantRegel);
         Assert.Equal(2, data.Regels.Count);
         Assert.StartsWith("1 × Inlijsting 1 — 30 × 40 cm", data.Regels[0].Kop);
@@ -306,23 +314,20 @@ public class VerkoopDossierServiceTests
         Assert.Null(data.Regels[1].Gepland);
         Assert.Equal("Geen lijst gekozen", data.Regels[1].LijstOfKader);
 
-        var vorigeHome = Environment.GetEnvironmentVariable("HOME");
-        var map = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "QuadroWerkbonPdf_" + Guid.NewGuid().ToString("N"));
-        System.IO.Directory.CreateDirectory(map);
-        Environment.SetEnvironmentVariable("HOME", map);
+        var map = System.IO.Directory.CreateTempSubdirectory("QuadroWerkbonPdf_").FullName;
         try
         {
-            var zonder = new PdfWerkBonExporter().Export(data, metPrijzen: false);
-            var met = new PdfWerkBonExporter().Export(data, metPrijzen: true);
-            Assert.EndsWith("Werkbon-2026-1.pdf", zonder);
-            Assert.EndsWith("Werkbon-2026-1-met-prijzen.pdf", met);
+            var exporter = new PdfWerkBonExporter();
+            var zonder = exporter.Export(data, metPrijzen: false, uitvoermap: map);
+            var met = exporter.Export(data, metPrijzen: true, uitvoermap: map);
+            Assert.EndsWith($"Werkbon-{verwachtNummer}.pdf", zonder);
+            Assert.EndsWith($"Werkbon-{verwachtNummer}-met-prijzen.pdf", met);
             Assert.True(new System.IO.FileInfo(zonder).Length > 500);
             Assert.True(System.IO.File.Exists(met));
         }
         finally
         {
-            Environment.SetEnvironmentVariable("HOME", vorigeHome);
-            try { System.IO.Directory.Delete(map, true); } catch (System.IO.IOException) { }
+            System.IO.Directory.Delete(map, recursive: true);
         }
     }
 
@@ -340,26 +345,36 @@ public class VerkoopDossierServiceTests
     }
 
     [Fact]
-    public async Task Bevestigen_maakt_de_bestelbon_definitief_en_klaar_houdt_hetzelfde_nummer()
+    public async Task Eerste_planning_maakt_de_bestelbon_definitief_en_klaar_houdt_hetzelfde_nummer()
     {
-        // Anthony 08/11: de bestelbon wordt definitief bij het akkoord van de klant, niet pas op het einde.
-        var o = await OpstellingAsync(regels: 1);   // bevestigd zonder voorlopige bon
+        var o = await OpstellingAsync(regels: 2);
         await using var _ = o.Scope;
 
-        string nummerBijAkkoord;
+        int voorlopigId;
         await using (var db = await o.Scope.Factory.CreateDbContextAsync())
         {
             var bon = await db.Bestelbonnen.SingleAsync(b => b.OfferteId == o.OfferteId);
-            Assert.NotNull(bon.VolgNr);
-            nummerBijAkkoord = bon.BestelbonNummer;
-            Assert.Matches(@"^\d{4}-\d+$", nummerBijAkkoord);
+            Assert.True(bon.IsVoorlopig);
+            voorlopigId = bon.Id;
         }
 
-        await PlanAsync(o, o.RegelIds);
+        await PlanAsync(o, o.RegelIds[0]);
+        string nummerBijPlanning;
+        await using (var db = await o.Scope.Factory.CreateDbContextAsync())
+        {
+            var bon = await db.Bestelbonnen.SingleAsync(b => b.OfferteId == o.OfferteId);
+            Assert.Equal(voorlopigId, bon.Id);
+            Assert.NotNull(bon.VolgNr);
+            nummerBijPlanning = bon.BestelbonNummer;
+            Assert.Matches(@"^\d{4}-\d+$", nummerBijPlanning);
+            Assert.Equal(o.RegelIds[0], (await db.WerkTaken.SingleAsync()).OfferteRegelId);
+        }
+
+        await PlanAsync(o, o.RegelIds[1]);
         await o.Dossier.StartProductieAsync(o.OfferteId);
         var nummerBijKlaar = await o.Dossier.MeldKlaarAsync(o.OfferteId);
 
-        Assert.Equal(nummerBijAkkoord, nummerBijKlaar);
+        Assert.Equal(nummerBijPlanning, nummerBijKlaar);
         await using var check = await o.Scope.Factory.CreateDbContextAsync();
         Assert.Equal(1, await check.Bestelbonnen.CountAsync());
     }
@@ -435,7 +450,7 @@ public class VerkoopDossierServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => o.Dossier.SlaOverNaarKlaarAsync(o.OfferteId, " "));
         var nummer = await o.Dossier.SlaOverNaarKlaarAsync(o.OfferteId, "Standaardkader uit voorraad");
 
-        Assert.False(string.IsNullOrEmpty(nummer));
+        Assert.Null(nummer);
         Assert.Equal(WerkBonStatus.Afgewerkt, (await StatusAsync(o)).WerkBon);
 
         var regel = Assert.Single(await new VerkoopOverzichtService(o.Scope.Factory).GetOverzichtAsync());
@@ -446,6 +461,29 @@ public class VerkoopDossierServiceTests
 
         await using var db = await o.Scope.Factory.CreateDbContextAsync();
         Assert.Equal("Standaardkader uit voorraad", (await db.Offertes.SingleAsync()).OverslaanReden);
+    }
+
+    [Fact]
+    public async Task Overslaan_en_afrekenen_zonder_planning_verbruiken_geen_volgnummer()
+    {
+        var o = await OpstellingAsync(regels: 1);
+        await using var _ = o.Scope;
+
+        var nummer = await o.Dossier.SlaOverNaarKlaarAsync(o.OfferteId, "Klant neemt meteen mee");
+        Assert.Null(nummer);
+        var ontvangsten = Ontvangsten(o);
+        var stand = await ontvangsten.GetAfrekenStandAsync(o.WerkBonId);
+        Assert.NotNull(stand);
+        Assert.Equal("voorlopig · 423", stand.BestelbonNummer);
+        var afgerekend = await ontvangsten.AfrekenenBijAfhalingAsync(o.WerkBonId, stand.Stand.Rest, DateTime.Today, Betaalwijze.Cash);
+        Assert.Equal(stand.BestelbonNummer, afgerekend.BestelbonNummer);
+
+        await using var db = await o.Scope.Factory.CreateDbContextAsync();
+        var bon = await db.Bestelbonnen.SingleAsync();
+        Assert.Empty(await db.WerkTaken.ToListAsync());
+        Assert.Null(bon.VolgNr);
+        Assert.Equal(BestelbonStatus.Betaald, bon.Status);
+        Assert.Equal(stand.Stand.Rest, (await db.Ontvangsten.SingleAsync()).BedragIncl);
     }
 
     [Fact]

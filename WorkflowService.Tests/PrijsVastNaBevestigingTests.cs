@@ -1,3 +1,4 @@
+using QuadroApp.Data;
 using QuadroApp.Model.DB;
 using QuadroApp.Service.Interfaces;
 using QuadroApp.Service.Verkoop;
@@ -128,7 +129,8 @@ public class AfgerondeVerkoopVergrendeldTests
         public Task MarkeerBetaaldAsync(int bestelbonId) => Task.CompletedTask;
         public Task SaveDraftAsync(Bestelbon bestelbon) => Task.CompletedTask;
         public Task HerberekenTotalenAsync(int bestelbonId) => Task.CompletedTask;
-        public Task KenVolgnummerToeBijBevestigingAsync(int offerteId) => Task.CompletedTask;
+        public Task MaakVoorlopigeBestelbonBijBevestigingAsync(int offerteId) => Task.CompletedTask;
+        public Task BewaarPlanningAsync(AppDbContext db, WerkBon werkBon) => db.SaveChangesAsync();
     }
 
     [Fact]

@@ -14,10 +14,16 @@ namespace WorkflowService.Tests.TestInfrastructure;
 public sealed class TestAuthService : IAuthService
 {
     public bool AlleRechten { get; set; } = true;
+    public string? LoginResultaat { get; set; }
+    public int Aanmeldpogingen { get; private set; }
     public Gebruiker? CurrentUser { get; set; }
     public event EventHandler? CurrentUserChanged { add { } remove { } }
 
-    public Task<string?> LoginAsync(string g, string w) => Task.FromResult<string?>(null);
+    public Task<string?> LoginAsync(string g, string w)
+    {
+        Aanmeldpogingen++;
+        return Task.FromResult(LoginResultaat);
+    }
     public void Logout() { }
     public bool HeeftPermissie(Permissie permissie) => AlleRechten;
     public void VereisPermissie(Permissie permissie)

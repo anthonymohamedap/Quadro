@@ -111,7 +111,7 @@ public sealed class BestelbonExportService : IBestelbonExportService
         if (!result.Success)
             return result;
 
-        // Een voorlopige bon (nog niet bevestigd) gaat niet naar de boekhouding: status blijft.
+        // Een voorlopige bon zonder volgnummer gaat niet naar de boekhouding: status blijft.
         if (!bestelbon.IsVoorlopig && bestelbon.Status is BestelbonStatus.Draft or BestelbonStatus.KlaarVoorExport)
             bestelbon.Status = BestelbonStatus.Geexporteerd;
         bestelbon.ExportPad = result.BestandPad;

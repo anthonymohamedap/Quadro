@@ -327,7 +327,7 @@ namespace QuadroApp.Service.Verkoop
         {
             await using var db = await _factory.CreateDbContextAsync();
             return await db.Bestelbonnen.AsNoTracking()
-                .Where(b => b.OfferteId == offerteId || b.WerkBonId == werkBonId)
+                .Where(b => b.VolgNr != null && (b.OfferteId == offerteId || b.WerkBonId == werkBonId))
                 .Select(b => b.BestelbonNummer)
                 .FirstOrDefaultAsync();
         }
