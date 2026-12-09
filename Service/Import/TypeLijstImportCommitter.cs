@@ -47,13 +47,8 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
             }
 
             var leverancierNaam = NormalizeLeverancierNaam(parsed.Leverancier?.Naam);
-            if (string.IsNullOrWhiteSpace(leverancierNaam))
-            {
-                skipped++;
-                continue;
-            }
-
-            if (!leveranciersByNaam.TryGetValue(leverancierNaam, out var leverancier))
+            Leverancier? leverancier = null;
+            if (leverancierNaam.Length > 0 && !leveranciersByNaam.TryGetValue(leverancierNaam, out leverancier))
             {
                 leverancier = new Leverancier { Naam = leverancierNaam };
                 db.Leveranciers.Add(leverancier);
@@ -72,14 +67,14 @@ public sealed class TypeLijstImportCommitter : IImportCommitter<TypeLijst>
                 continue;
             }
 
-            current.Leverancier = leverancier;
-            current.Levcode = (parsed.Levcode ?? string.Empty).Trim();
-            current.BreedteCm = parsed.BreedteCm;
-            current.Soort = parsed.Soort;
-            current.Opmerking = parsed.Opmerking;
-            current.VoorraadMeter = parsed.VoorraadMeter;
-            current.MinimumVoorraad = parsed.MinimumVoorraad;
-            // Een lege prijs in de file wist geen prijs die al in de app staat.
+            if (leverancier is not null) current.Leverancier = leverancier;
+            if (row.IsIngevuld(nameof(TypeLijst.Levcode))) current.Levcode = (parsed.Levcode ?? string.Empty).Trim();
+            if (row.IsIngevuld(nameof(TypeLijst.BreedteCm))) current.BreedteCm = parsed.BreedteCm;
+            if (row.IsIngevuld(nameof(TypeLijst.Soort))) current.Soort = parsed.Soort;
+            if (row.IsIngevuld("Opmerking1") || row.IsIngevuld("Opmerking2")) current.Opmerking = parsed.Opmerking;
+            if (row.IsIngevuld(nameof(TypeLijst.VoorraadMeter))) current.VoorraadMeter = parsed.VoorraadMeter;
+            if (row.IsIngevuld(nameof(TypeLijst.MinimumVoorraad))) current.MinimumVoorraad = parsed.MinimumVoorraad;
+            // Alleen een positieve prijs uit het bestand vervangt de bestaande prijs.
             if (parsed.PrijsPerMeter > 0m) current.PrijsPerMeter = parsed.PrijsPerMeter;
             current.LaatsteUpdate = DateTime.UtcNow;
             updated++;

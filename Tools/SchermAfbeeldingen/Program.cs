@@ -673,7 +673,7 @@ static class Schermen
                 SelectedFilePath = pad
             };
             await vm.DryRunCommand.ExecuteAsync(null);
-            vm.SelectedRow = vm.Rows.First();
+            vm.SelectedRow = vm.Rows.Single(rij => rij.RowNumber == 3);
             return new ImportPreviewView { DataContext = vm };
         }
         finally
@@ -752,11 +752,7 @@ static partial class TestGegevens
         blad.Cell("E2").Value = 12.5;
         blad.Cell("F2").Value = 4.65;
 
-        blad.Cell("A3").Value = "DEMO-ALU-02";
-        blad.Cell("B3").Value = "Demoleverancier";
-        blad.Cell("C3").Value = "ALU";
-        blad.Cell("D3").Value = 1.7;
-        blad.Cell("E3").Value = 8;
+        blad.Cell("A3").Value = "DEMO-02";
         werkmap.SaveAs(pad);
         return pad;
     }

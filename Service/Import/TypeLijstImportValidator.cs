@@ -32,6 +32,17 @@ public sealed class TypeLijstImportValidator : IImportValidator<TypeLijst>
                 Severity = Severity.Error
             });
         }
+        else if (row.Parsed.Artikelnummer.Contains('?'))
+        {
+            row.Issues.Add(new ImportRowIssue
+            {
+                RowNumber = row.RowNumber,
+                ColumnName = "Artikelnummer",
+                Message = "Een artikelnummer mag geen vraagteken bevatten.",
+                Severity = Severity.Error,
+                RawValue = row.Parsed.Artikelnummer
+            });
+        }
 
         if (row.Parsed.BreedteCm < 0)
         {
@@ -39,7 +50,7 @@ public sealed class TypeLijstImportValidator : IImportValidator<TypeLijst>
             {
                 RowNumber = row.RowNumber,
                 ColumnName = "BreedteCm",
-                Message = "Breedte moet groter zijn dan 0.",
+                Message = "Breedte mag niet negatief zijn.",
                 Severity = Severity.Error,
                 RawValue = row.Parsed.BreedteCm.ToString()
             });

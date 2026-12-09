@@ -40,7 +40,8 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
             var converted = new ImportRowResult<object>
             {
                 RowNumber = r.RowNumber,
-                Parsed = r.Parsed
+                Parsed = r.Parsed,
+                IngevuldeKolommen = r.IngevuldeKolommen
             };
             converted.Issues.AddRange(r.Issues);
             return converted;
@@ -59,7 +60,8 @@ public sealed class TypeLijstImportDefinition : IImportPreviewDefinition
         var typedRows = preview.Rows.Select(r => new ImportRowResult<TypeLijst>
         {
             RowNumber = r.RowNumber,
-            Parsed = r.Parsed as TypeLijst
+            Parsed = r.Parsed as TypeLijst,
+            IngevuldeKolommen = r.IngevuldeKolommen
         }).ToList();
 
         foreach (var pair in preview.Rows.Zip(typedRows))

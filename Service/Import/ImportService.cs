@@ -44,7 +44,13 @@ public sealed class ImportService : IImportService
         {
             ct.ThrowIfCancellationRequested();
             var rowNumber = int.TryParse(raw.GetValueOrDefault("__RowNumber"), out var parsedRow) ? parsedRow : 0;
-            var rowResult = new ImportRowResult<T> { RowNumber = rowNumber, Parsed = map.Create() };
+            var ingevuldeKolommen = new HashSet<string>();
+            var rowResult = new ImportRowResult<T>
+            {
+                RowNumber = rowNumber,
+                Parsed = map.Create(),
+                IngevuldeKolommen = ingevuldeKolommen
+            };
 
             foreach (var column in map.Columns)
             {
@@ -67,6 +73,8 @@ public sealed class ImportService : IImportService
                 if (rowResult.Parsed is not null)
                 {
                     map.ApplyCell(rowResult.Parsed, column.Key, cellText, rowNumber, rowResult.Issues);
+                    if (!string.IsNullOrWhiteSpace(cellText))
+                        ingevuldeKolommen.Add(column.Key);
                 }
             }
 

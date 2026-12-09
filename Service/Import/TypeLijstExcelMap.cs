@@ -13,10 +13,10 @@ public sealed class TypeLijstExcelMap : IExcelMap<TypeLijst>
     public IReadOnlyList<ExcelColumn<TypeLijst>> Columns { get; } =
     [
         Text("Artikelnummer", true, "Code"),
-        Text("Leverancier", true, "LeverancierCode"),
+        Text("Leverancier", false, "LeverancierCode"),
         Text("Levcode", false, "SupplierArticleCode"),
         Text("Soort", false, "Type"),
-        Number("BreedteCm", true, "Breedte"),
+        Number("BreedteCm", false, "Breedte"),
         Decimal("VoorraadMeter", false, "Stock"),
         Decimal("MinimumVoorraad", false, "Minstock", "MinimumVoorraad"),
         // In de lijstenfile van Quadro is "Inventariskost" de aankoopprijs per meter (bevestigd door Anthony, dec 2026).
