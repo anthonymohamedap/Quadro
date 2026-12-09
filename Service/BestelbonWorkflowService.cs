@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
+using Npgsql;
 using QuadroApp.Data;
 using QuadroApp.Model.DB;
 using QuadroApp.Service.Interfaces;
@@ -29,7 +31,9 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
         await using var db = await _factory.CreateDbContextAsync();
 
         var offerte = await LoadOfferteAsync(db, offerteId);
-        return await GetOrCreateBestelbonAsync(db, offerte, werkBonId: null);
+        var werkBonId = await db.WerkBonnen.Where(w => w.OfferteId == offerteId)
+            .Select(w => (int?)w.Id).SingleOrDefaultAsync();
+        return await GetOrCreateBestelbonAsync(db, offerte, werkBonId);
     }
 
     public async Task<Bestelbon> MaakBestelbonVanWerkBonAsync(int werkBonId)
@@ -94,7 +98,7 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
         if (bestelbon.Status != BestelbonStatus.Draft)
             throw new InvalidOperationException("Alleen een open bestelbon kan klaargezet worden voor de boekhouding.");
         if (bestelbon.IsVoorlopig)
-            throw new InvalidOperationException("Een voorlopige bestelbon (offerte nog niet bevestigd) gaat niet naar de boekhouding.");
+            throw new InvalidOperationException("Een voorlopige bestelbon zonder definitief nummer gaat niet naar de boekhouding.");
         bestelbon.Status = BestelbonStatus.KlaarVoorExport;
         bestelbon.BijgewerktOp = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -439,7 +443,8 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
         return offerte ?? throw new InvalidOperationException("Offerte niet gevonden.");
     }
 
-    private async Task<Bestelbon> GetOrCreateBestelbonAsync(AppDbContext db, Offerte offerte, int? werkBonId)
+    private async Task<Bestelbon> GetOrCreateBestelbonAsync(
+        AppDbContext db, Offerte offerte, int? werkBonId, bool planningWordtBewaard = false)
     {
         var existing = await db.Bestelbonnen
             .Include(x => x.Lijnen)
@@ -479,14 +484,6 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
                 changed = true;
             }
 
-            // Voorlopige bon van een intussen bevestigde offerte → nu het volgnummer toekennen.
-            if (existing.IsVoorlopig && existing.Status != BestelbonStatus.Geannuleerd
-                && await IsBevestigdAsync(db, offerte, werkBonId))
-            {
-                await KenVolgnummerToeAsync(db, existing);
-                changed = false; // al bewaard
-            }
-
             if (NeedsDraftPrijsRefresh(existing))
             {
                 var btwPctExisting = await LeesBtwPctAsync(db);
@@ -495,7 +492,11 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
                 changed = true;
             }
 
-            if (changed)
+            if (existing.IsVoorlopig && existing.Status != BestelbonStatus.Geannuleerd
+                && offerte.Status != OfferteStatus.Geannuleerd
+                && (planningWordtBewaard || await HeeftOpgeslagenPlanningAsync(db, werkBonId)))
+                await KenVolgnummerToeAsync(db, existing);
+            else if (changed || planningWordtBewaard)
                 await db.SaveChangesAsync();
 
             return existing;
@@ -533,13 +534,14 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
         HerberekenTotalen(bestelbon);
         db.Bestelbonnen.Add(bestelbon);
 
-        if (await IsBevestigdAsync(db, offerte, werkBonId))
+        if (offerte.Status != OfferteStatus.Geannuleerd
+            && (planningWordtBewaard || await HeeftOpgeslagenPlanningAsync(db, werkBonId)))
         {
             await KenVolgnummerToeAsync(db, bestelbon);
         }
         else
         {
-            // Prijsvoorstel vóór het akkoord van de klant: nog geen volgnummer.
+            // De eerste opgeslagen planning kent het volgnummer toe.
             bestelbon.BestelbonNummer = VoorlopigNummer(offerte);
             await db.SaveChangesAsync();
         }
@@ -551,11 +553,8 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
     private static string VoorlopigNummer(Offerte offerte)
         => offerte.OfferteNummer > 0 ? $"V{offerte.OfferteNummer}" : $"V-{offerte.Id}";
 
-    /// <summary>Bevestigd = de offerte is goedgekeurd of verder, of er bestaat al een werkbon.</summary>
-    private static async Task<bool> IsBevestigdAsync(AppDbContext db, Offerte offerte, int? werkBonId)
-        => werkBonId.HasValue
-           || offerte.Status is >= OfferteStatus.Goedgekeurd and not OfferteStatus.Geannuleerd
-           || await db.WerkBonnen.AnyAsync(w => w.OfferteId == offerte.Id);
+    private static Task<bool> HeeftOpgeslagenPlanningAsync(AppDbContext db, int? werkBonId) =>
+        werkBonId is int id ? db.WerkTaken.AnyAsync(t => t.WerkBonId == id) : Task.FromResult(false);
 
     /// <summary>
     /// Kent het doorlopende volgnummer toe (en zet de besteldatum op vandaag).
@@ -582,36 +581,35 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
                 await db.SaveChangesAsync();
                 break;
             }
-            catch (DbUpdateException) when (poging < maxPogingen)
+            catch (DbUpdateException ex) when (poging < maxPogingen && IsVolgnummerAlGebruikt(ex))
             {
                 // Nummer is intussen door een andere sessie ingenomen — opnieuw proberen.
             }
         }
     }
 
+    private static bool IsVolgnummerAlGebruikt(DbUpdateException ex) => ex.InnerException switch
+    {
+        PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName:
+            "IX_Bestelbonnen_Jaar_VolgNr" or "IX_Bestelbonnen_BestelbonNummer" } => true,
+        SqliteException { SqliteExtendedErrorCode: 2067 } sqlite =>
+            sqlite.Message.Contains("Bestelbonnen.BestelbonNummer", StringComparison.Ordinal)
+            || sqlite.Message.Contains("Bestelbonnen.Jaar, Bestelbonnen.VolgNr", StringComparison.Ordinal),
+        _ => false
+    };
+
     /// <summary>
-    /// Bij "Bevestigen → Werkbon" wordt de bestelbon definitief (Anthony 08/11): een voorlopige bon krijgt
-    /// zijn volgnummer, en is er nog geen bon, dan wordt hij nu aangemaakt mét volgnummer (vroeger pas bij
-    /// "Klaar om af te halen"). Bij Klaar wordt dezelfde bon enkel nog bijgewerkt.
+    /// Behoud bij het akkoord een beschikbaar prijsvoorstel, ook als het nog niet was afgedrukt.
     /// </summary>
-    public async Task KenVolgnummerToeBijBevestigingAsync(int offerteId)
+    public async Task MaakVoorlopigeBestelbonBijBevestigingAsync(int offerteId)
     {
         await using (var db = await _factory.CreateDbContextAsync())
         {
-            var bestaand = await db.Bestelbonnen
-                .Where(f => f.OfferteId == offerteId || (f.WerkBon != null && f.WerkBon.OfferteId == offerteId))
-                .FirstOrDefaultAsync();
-            if (bestaand is not null)
-            {
-                if (bestaand.VolgNr is null && bestaand.Status != BestelbonStatus.Geannuleerd)
-                    await KenVolgnummerToeAsync(db, bestaand);
+            if (await db.Bestelbonnen.AnyAsync(f =>
+                f.OfferteId == offerteId || (f.WerkBon != null && f.WerkBon.OfferteId == offerteId)))
                 return;
-            }
         }
 
-        // Nog geen bon: nu aanmaken. De offerte is bevestigd, dus hij krijgt meteen zijn volgnummer.
-        // Lukt dat niet (bv. offerte zonder prijzen), dan gaat de bevestiging gewoon door en ontstaat
-        // de bon zoals vroeger bij "Klaar om af te halen".
         try
         {
             await MaakBestelbonVanOfferteAsync(offerteId);
@@ -620,6 +618,31 @@ public sealed class BestelbonWorkflowService : IBestelbonWorkflowService
         {
             System.Diagnostics.Trace.TraceWarning($"Bestelbon voor offerte {offerteId} kon niet aangemaakt worden bij de bevestiging: {ex.Message}");
         }
+    }
+
+    public async Task BewaarPlanningAsync(AppDbContext db, WerkBon werkBon)
+    {
+        _auth.VereisPermissie(Security.Permissie.Bestelbonnen);
+
+        if (await db.Bestelbonnen.AnyAsync(b =>
+                (b.WerkBonId == werkBon.Id || b.OfferteId == werkBon.OfferteId) && b.VolgNr != null))
+        {
+            await db.SaveChangesAsync();
+            return;
+        }
+
+        var heeftNieuweTaak = db.ChangeTracker.Entries<WerkTaak>()
+            .Any(e => e.State == EntityState.Added && e.Entity.WerkBonId == werkBon.Id);
+        if (!heeftNieuweTaak && !await HeeftOpgeslagenPlanningAsync(db, werkBon.Id))
+            throw new InvalidOperationException("Voeg eerst een taak toe aan de planning.");
+
+        var offerte = await LoadOfferteAsync(db, werkBon.OfferteId);
+        if (offerte.Status == OfferteStatus.Geannuleerd)
+            throw new InvalidOperationException("Een geannuleerde verkoop kan niet gepland worden.");
+
+        // De planning en het nummer worden met dezelfde SaveChanges opgeslagen. Een mislukte
+        // planning laat dus ook geen nieuw volgnummer achter.
+        await GetOrCreateBestelbonAsync(db, offerte, werkBon.Id, planningWordtBewaard: true);
     }
 
     private async Task EnsureOfferteCalculatedAsync(Offerte offerte)

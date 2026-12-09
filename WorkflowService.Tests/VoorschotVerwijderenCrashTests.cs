@@ -171,9 +171,11 @@ public class VoorschotVerwijderenCrashTests
         await scope.Ontvangsten.RegistreerVoorschotAsync(scope.OfferteId, 50m, DateTime.Today, Betaalwijze.Cash);
         await scope.Ontvangsten.RegistreerVoorschotAsync(scope.OfferteId, 30m, DateTime.Today, Betaalwijze.Bancontact);
 
-        // Bevestigd (werkbon) + bestelbon, via de echte workflow
+        // De tests gebruiken een bevestigde verkoop met een definitief genummerde bestelbon.
         var offerteWf = new OfferteWorkflowService(factory, statusWf);
         scope.WerkBonId = await offerteWf.BevestigAsync(scope.OfferteId);
+        var planning = new WerkBonWorkflowService(factory, statusWf, bestelbonWf);
+        await planning.VoegPlanningToeAsync(scope.WerkBonId, DateTime.Today.AddDays(1), 30, "Inlijsten");
         var bon = await bestelbonWf.MaakBestelbonVanWerkBonAsync(scope.WerkBonId);
         scope.BestelbonId = bon.Id;
         return scope;

@@ -109,10 +109,11 @@ public sealed class PdfWerkBonExporter
     private static string BestandsNaam(string nummer) => nummer.Replace(" · ", "-").Replace('/', '-');
 
     /// <summary>Maakt de PDF en geeft het pad terug.</summary>
-    public string Export(WerkBonPdfData data, bool metPrijzen)
+    public string Export(WerkBonPdfData data, bool metPrijzen, string? uitvoermap = null)
     {
-        Directory.CreateDirectory(Map);
-        var pad = Path.Combine(Map, metPrijzen ? $"Werkbon-{BestandsNaam(data.Nummer)}-met-prijzen.pdf" : $"Werkbon-{BestandsNaam(data.Nummer)}.pdf");
+        var map = uitvoermap ?? Map;
+        Directory.CreateDirectory(map);
+        var pad = Path.Combine(map, metPrijzen ? $"Werkbon-{BestandsNaam(data.Nummer)}-met-prijzen.pdf" : $"Werkbon-{BestandsNaam(data.Nummer)}.pdf");
 
         Document.Create(container =>
         {

@@ -31,13 +31,11 @@ public class Bestelbon
 
     public int Jaar { get; set; }
 
-    /// <summary>Doorlopend volgnummer voor de boekhouding. Leeg (null) zolang de klant de offerte
-    /// nog niet bevestigd heeft: dan is het een voorlopige bon ("V412" = bij offerte 412).
-    /// Het nummer wordt toegekend bij "Bevestigen → Werkbon", zodat klanten die niet
-    /// bestellen geen gaten in de nummering laten.</summary>
+    /// <summary>Doorlopend volgnummer voor de boekhouding. Nieuwe bonnen blijven voorlopig
+    /// ("V412" bij offerte 412) tot de eerste opgeslagen planning.</summary>
     public int? VolgNr { get; set; }
 
-    /// <summary>Nog niet bevestigd: geen volgnummer, telt niet mee voor de boekhouding.</summary>
+    /// <summary>Zonder volgnummer blijft de bestelbon voorlopig.</summary>
     [NotMapped]
     public bool IsVoorlopig => VolgNr is null;
 

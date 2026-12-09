@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using QuadroApp.Data;
 using QuadroApp.Model.DB;
+using QuadroApp.Service.Concurrency;
 using QuadroApp.Service.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -13,11 +14,16 @@ namespace QuadroApp.Service
     {
         private readonly IDbContextFactory<AppDbContext> _factory;
         private readonly IWorkflowService _workflow;
+        private readonly IBestelbonWorkflowService? _bestelbonWorkflow;
 
-        public WerkBonWorkflowService(IDbContextFactory<AppDbContext> factory, IWorkflowService workflow)
+        public WerkBonWorkflowService(
+            IDbContextFactory<AppDbContext> factory,
+            IWorkflowService workflow,
+            IBestelbonWorkflowService? bestelbonWorkflow = null)
         {
             _factory = factory ?? throw new ArgumentNullException(nameof(factory));
             _workflow = workflow ?? throw new ArgumentNullException(nameof(workflow));
+            _bestelbonWorkflow = bestelbonWorkflow;
         }
 
         public async Task<WerkBon> MaakWerkBonAsync(int offerteId)
@@ -80,7 +86,7 @@ namespace QuadroApp.Service
             var tot = start.AddMinutes(duurMinuten);
             var regel = await db.OfferteRegels
                 .Include(r => r.TypeLijst)
-                .FirstOrDefaultAsync(r => r.Id == offerteRegelId);
+                .FirstOrDefaultAsync(r => r.Id == offerteRegelId && r.OfferteId == werkBon.OfferteId);
 
             if (regel is null)
                 throw new InvalidOperationException("Offerteregel niet gevonden.");
@@ -101,7 +107,7 @@ namespace QuadroApp.Service
                 if (omschrijving != null) bestaand.Omschrijving = omschrijving;
                 // US-27: sla geplande dag op als afhaaldatum op de offerteregel + offerte
                 await SyncAfhaalDatumNaPlanningAsync(db, regel, start.Date);
-                await db.SaveChangesAsync();
+                await BewaarPlanningAsync(db, werkBon);
                 return;
             }
 
@@ -118,7 +124,7 @@ namespace QuadroApp.Service
 
             // US-27: sla geplande dag op als afhaaldatum op de offerteregel + offerte
             await SyncAfhaalDatumNaPlanningAsync(db, regel, start.Date);
-            await db.SaveChangesAsync();
+            await BewaarPlanningAsync(db, werkBon);
 
         }
 
@@ -149,7 +155,7 @@ namespace QuadroApp.Service
 
             var regel = await db.OfferteRegels
                 .Include(r => r.TypeLijst)
-                .FirstOrDefaultAsync(r => r.Id == offerteRegelId);
+                .FirstOrDefaultAsync(r => r.Id == offerteRegelId && r.OfferteId == werkBon.OfferteId);
 
             if (regel is null)
                 throw new InvalidOperationException("Offerteregel niet gevonden.");
@@ -232,7 +238,7 @@ namespace QuadroApp.Service
 
             // US-27: sla de laatste geplande dag op als afhaaldatum op de offerteregel + offerte
             await SyncAfhaalDatumNaPlanningAsync(db, regel, segmenten[^1].Dag);
-            await db.SaveChangesAsync();
+            await BewaarPlanningAsync(db, werkBon);
 
 
             return segmenten[^1].Dag;
@@ -264,7 +270,10 @@ namespace QuadroApp.Service
             }
 
             werkBon.BijgewerktOp = DateTime.UtcNow;
-            await db.SaveChangesAsync();
+            if (werkBon.Taken.Count > 0)
+                await BewaarPlanningAsync(db, werkBon);
+            else
+                await db.SaveChangesAsync();
         }
 
         public async Task VoegPlanningToeAsync(int werkBonId, DateTime start, int duurMinuten, string? omschrijving = null)
@@ -296,8 +305,20 @@ namespace QuadroApp.Service
                 BenodigdeMeter = 0.01m
             });
 
-            await db.SaveChangesAsync();
+            await BewaarPlanningAsync(db, werkBon);
 
+        }
+
+        private async Task BewaarPlanningAsync(AppDbContext db, WerkBon werkBon)
+        {
+            try
+            {
+                await (_bestelbonWorkflow?.BewaarPlanningAsync(db, werkBon) ?? db.SaveChangesAsync());
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                throw new InvalidOperationException(ConcurrencyUx.StandaardMelding, ex);
+            }
         }
 
         // US-87 (beslist 02/11, plan P10): inplannen verandert de offertestatus NIET meer (was US-51).

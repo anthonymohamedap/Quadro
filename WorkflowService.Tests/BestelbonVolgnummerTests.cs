@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using QuadroApp.Data;
 using QuadroApp.Model.DB;
 using QuadroApp.Service;
 using QuadroApp.Service.Interfaces;
 using QuadroApp.Service.Pricing;
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using WorkflowService.Tests.TestInfrastructure;
 using Xunit;
@@ -14,13 +14,11 @@ using Xunit;
 namespace WorkflowService.Tests;
 
 /// <summary>
-/// De klant krijgt de bestelbon als prijsvoorstel. Vóór het akkoord is het een voorlopige bon zonder
-/// volgnummer; het volgnummer komt pas bij "Bevestigen → Werkbon", zodat klanten die niet
-/// bestellen geen gaten in de nummering laten.
+/// De eerste opgeslagen planning kent het volgnummer toe aan dezelfde bestelbon.
 /// </summary>
 public class BestelbonVolgnummerTests
 {
-    private static BestelbonWorkflowService Sut(IDbContextFactory<QuadroApp.Data.AppDbContext> factory)
+    private static BestelbonWorkflowService Sut(IDbContextFactory<AppDbContext> factory)
         => new(factory,
             new PricingService(factory, new VastePrijsInstellingen(), new PricingEngine(), NullLogger<PricingService>.Instance),
             new TestAuthService());
@@ -39,6 +37,19 @@ public class BestelbonVolgnummerTests
         return offerte.Id;
     }
 
+    private static async Task<(WerkBonWorkflowService Planning, int WerkBonId, int RegelId)> BevestigAsync(
+        SqliteTestDatabase scope, BestelbonWorkflowService bestelbonWorkflow, int offerteId)
+    {
+        var workflow = new QuadroApp.Service.WorkflowService(scope.Factory,
+            NullLogger<QuadroApp.Service.WorkflowService>.Instance, new TestToastService(), bestelbonWorkflow);
+        await workflow.ChangeOfferteStatusAsync(offerteId, OfferteStatus.Goedgekeurd);
+
+        await using var db = await scope.Factory.CreateDbContextAsync();
+        var werkbon = await db.WerkBonnen.SingleAsync(w => w.OfferteId == offerteId);
+        var regel = await db.OfferteRegels.SingleAsync(r => r.OfferteId == offerteId);
+        return (new WerkBonWorkflowService(scope.Factory, workflow, bestelbonWorkflow), werkbon.Id, regel.Id);
+    }
+
     [Fact]
     public async Task Bon_voor_het_akkoord_is_voorlopig_zonder_volgnummer()
     {
@@ -54,61 +65,138 @@ public class BestelbonVolgnummerTests
     }
 
     [Fact]
-    public async Task Voorlopige_bonnen_laten_geen_gat_in_de_nummering()
+    public async Task Bevestigen_en_opnieuw_openen_laten_de_bestelbon_voorlopig()
     {
         await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
         var sut = Sut(scope.Factory);
-        var nietBesteld = await SeedAsync(scope, 410);
-        var besteld = await SeedAsync(scope, 411, OfferteStatus.Goedgekeurd);
+        var id = await SeedAsync(scope, 412, OfferteStatus.Verzonden);
+        var voorlopig = await sut.MaakBestelbonVanOfferteAsync(id);
 
-        await sut.MaakBestelbonVanOfferteAsync(nietBesteld);
-        var bon = await sut.MaakBestelbonVanOfferteAsync(besteld);
+        var (_, werkBonId, _) = await BevestigAsync(scope, sut, id);
+        var uitDossier = await sut.MaakBestelbonVanOfferteAsync(id);
+        var uitWerkbon = await sut.MaakBestelbonVanWerkBonAsync(werkBonId);
 
-        Assert.False(bon.IsVoorlopig);
-        Assert.Equal(1, bon.VolgNr);
-        Assert.Equal($"{DateTime.Today.Year}-1", bon.BestelbonNummer);
+        Assert.All(new[] { uitDossier, uitWerkbon }, bon =>
+        {
+            Assert.Equal(voorlopig.Id, bon.Id);
+            Assert.True(bon.IsVoorlopig);
+            Assert.Null(bon.VolgNr);
+            Assert.Equal("voorlopig · 412", bon.NummerLabel);
+        });
     }
 
     [Fact]
-    public async Task Bevestigen_kent_het_volgnummer_toe_met_besteldatum_vandaag()
+    public async Task Eerste_planning_nummert_dezelfde_bestelbon_met_besteldatum_vandaag_zonder_gat()
     {
         await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
         var sut = Sut(scope.Factory);
-        var id = await SeedAsync(scope, 412);
+        var nietGepland = await SeedAsync(scope, 411, OfferteStatus.Verzonden);
+        await BevestigAsync(scope, sut, nietGepland);
+        var id = await SeedAsync(scope, 412, OfferteStatus.Verzonden);
         var voorlopig = await sut.MaakBestelbonVanOfferteAsync(id);
+        var (planning, werkBonId, regelId) = await BevestigAsync(scope, sut, id);
 
         await using (var db = await scope.Factory.CreateDbContextAsync())
         {
             var f = await db.Bestelbonnen.FindAsync(voorlopig.Id);
-            f!.BestelbonDatum = DateTime.Today.AddDays(-5);   // prijsvoorstel van een paar dagen geleden
+            f!.BestelbonDatum = DateTime.Today.AddDays(-5);
             await db.SaveChangesAsync();
         }
 
-        await sut.KenVolgnummerToeBijBevestigingAsync(id);
-        await sut.KenVolgnummerToeBijBevestigingAsync(id);   // tweede keer: niets meer te doen
+        var dag = DateTime.Today.AddDays(1);
+        await planning.PlanRegelMetDagCapaciteitAsync(werkBonId, regelId, dag, 30, 480);
 
         await using var check = await scope.Factory.CreateDbContextAsync();
-        var bon = await check.Bestelbonnen.SingleAsync();
+        var bon = await check.Bestelbonnen.SingleAsync(b => b.OfferteId == id);
+        Assert.Equal(voorlopig.Id, bon.Id);
         Assert.False(bon.IsVoorlopig);
         Assert.Equal(1, bon.VolgNr);
         Assert.Equal($"{DateTime.Today.Year}-1", bon.BestelbonNummer);
         Assert.Equal(DateTime.Today, bon.BestelbonDatum);
+        Assert.Equal(dag, (await check.WerkTaken.SingleAsync(t => t.WerkBonId == werkBonId)).GeplandVan.Date);
+        Assert.True((await check.Bestelbonnen.SingleAsync(b => b.OfferteId == nietGepland)).IsVoorlopig);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fout_bij_opslaan_laat_zowel_planning_als_definitief_nummer_ongedaan(bool blokkeerTaak)
+    {
+        await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+        var sut = Sut(scope.Factory);
+        var id = await SeedAsync(scope, 412, OfferteStatus.Verzonden);
+        var (planning, werkBonId, regelId) = await BevestigAsync(scope, sut, id);
+
+        await using (var db = await scope.Factory.CreateDbContextAsync())
+        {
+            if (db.Database.IsNpgsql())
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    CREATE FUNCTION test_stop_opslaan() RETURNS trigger AS $$
+                    BEGIN RAISE EXCEPTION 'Testfout bij opslaan'; END;
+                    $$ LANGUAGE plpgsql;
+                    """);
+                if (blokkeerTaak)
+                    await db.Database.ExecuteSqlRawAsync("""
+                        CREATE TRIGGER test_stop_werktaak BEFORE INSERT ON "WerkTaken" FOR EACH ROW
+                        EXECUTE FUNCTION test_stop_opslaan();
+                        """);
+                else
+                    await db.Database.ExecuteSqlRawAsync("""
+                        CREATE TRIGGER test_stop_volgnummer BEFORE UPDATE OF "VolgNr" ON "Bestelbonnen" FOR EACH ROW
+                        WHEN (NEW."VolgNr" IS NOT NULL) EXECUTE FUNCTION test_stop_opslaan();
+                        """);
+            }
+            else if (blokkeerTaak)
+                await db.Database.ExecuteSqlRawAsync("""
+                    CREATE TRIGGER test_stop_werktaak BEFORE INSERT ON WerkTaken
+                    BEGIN SELECT RAISE(ABORT, 'Testfout bij planning'); END;
+                    """);
+            else
+                await db.Database.ExecuteSqlRawAsync("""
+                    CREATE TRIGGER test_stop_volgnummer BEFORE UPDATE OF VolgNr ON Bestelbonnen
+                    WHEN NEW.VolgNr IS NOT NULL
+                    BEGIN SELECT RAISE(ABORT, 'Testfout bij volgnummer'); END;
+                    """);
+        }
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => planning.PlanRegelMetDagCapaciteitAsync(
+            werkBonId, regelId, DateTime.Today.AddDays(1), 30, 480));
+
+        await using var check = await scope.Factory.CreateDbContextAsync();
+        Assert.Empty(await check.WerkTaken.ToListAsync());
+        Assert.Null((await check.Bestelbonnen.SingleAsync()).VolgNr);
+        Assert.Null((await check.Offertes.SingleAsync()).AfhaalDatum);
     }
 
     [Fact]
-    public async Task Bevestigen_via_de_workflow_nummert_de_voorlopige_bon()
+    public async Task Eerste_planning_en_herplannen_behouden_een_bestaand_definitief_nummer()
     {
         await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
-        var bestelbonWorkflow = Sut(scope.Factory);
+        var sut = Sut(scope.Factory);
         var id = await SeedAsync(scope, 412, OfferteStatus.Verzonden);
-        await bestelbonWorkflow.MaakBestelbonVanOfferteAsync(id);
+        var (planning, werkBonId, regelId) = await BevestigAsync(scope, sut, id);
+        var oudereDatum = DateTime.Today.AddYears(-1);
+        var ouderNummer = $"{oudereDatum.Year}-72";
+        await using (var db = await scope.Factory.CreateDbContextAsync())
+        {
+            var bon = await db.Bestelbonnen.SingleAsync();
+            bon.Jaar = oudereDatum.Year;
+            bon.VolgNr = 72;
+            bon.BestelbonNummer = ouderNummer;
+            bon.BestelbonDatum = oudereDatum;
+            await db.SaveChangesAsync();
+        }
 
-        var workflow = new QuadroApp.Service.WorkflowService(
-            scope.Factory, NullLogger<QuadroApp.Service.WorkflowService>.Instance, new TestToastService(), bestelbonWorkflow);
-        await workflow.ChangeOfferteStatusAsync(id, OfferteStatus.Goedgekeurd);
+        await planning.PlanRegelMetDagCapaciteitAsync(werkBonId, regelId, DateTime.Today.AddDays(1), 30, 480);
+        await planning.PlanRegelMetDagCapaciteitAsync(werkBonId, regelId, DateTime.Today.AddDays(2), 30, 480);
 
         await using var check = await scope.Factory.CreateDbContextAsync();
-        Assert.False((await check.Bestelbonnen.SingleAsync()).IsVoorlopig);
+        var bestaand = await check.Bestelbonnen.SingleAsync();
+        Assert.Equal(72, bestaand.VolgNr);
+        Assert.Equal(ouderNummer, bestaand.BestelbonNummer);
+        Assert.Equal(oudereDatum, bestaand.BestelbonDatum);
+        Assert.Equal(DateTime.Today.AddDays(2), (await check.WerkTaken.SingleAsync()).GeplandVan.Date);
     }
 
     [Fact]
