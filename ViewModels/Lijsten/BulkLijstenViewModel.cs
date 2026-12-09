@@ -62,7 +62,6 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
     public BulkVeld<decimal?>   VasteKostVeld       { get; } = new("vaste kost",      nameof(TypeLijst.VasteKost));
     public BulkVeld<decimal?>   WerkMinutenVeld     { get; } = new("werkminuten",     nameof(TypeLijst.WerkMinuten),    null, v => v.HasValue && v.Value == decimal.Truncate(v.Value));
     public BulkVeld<decimal?>   VoorraadMeterVeld   { get; } = new("voorraad",        nameof(TypeLijst.VoorraadMeter));
-    public BulkVeld<decimal?>   InventarisKostVeld  { get; } = new("inventariskost",  string.Empty);
     public BulkVeld<decimal?>   MinimumVoorraadVeld { get; } = new("minimumvoorraad", nameof(TypeLijst.MinimumVoorraad));
 
     // ─── Collecties ───────────────────────────────────────────────────────────
@@ -79,7 +78,7 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
     {
         ArtikelnummerVeld, LevcodeVeld, LeverancierVeld, BreedteCmVeld, SoortVeld,
         IsDealerVeld, OpmerkingVeld, WinstFactorVeld, AfvalPercentageVeld,
-        VasteKostVeld, WerkMinutenVeld, VoorraadMeterVeld, InventarisKostVeld, MinimumVoorraadVeld
+        VasteKostVeld, WerkMinutenVeld, VoorraadMeterVeld, MinimumVoorraadVeld
     };
 
     private readonly QuadroApp.Service.Interfaces.IAuthService _auth;
@@ -384,9 +383,6 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
 
         if (VoorraadMeterVeld.Bijwerken && VoorraadMeterVeld.Waarde.HasValue)
             lijst.VoorraadMeter = Decimal.Round(VoorraadMeterVeld.Waarde.Value, 2, MidpointRounding.AwayFromZero);
-
-        if (InventarisKostVeld.Bijwerken && InventarisKostVeld.Waarde.HasValue)
-            lijst.InventarisKost = Decimal.Round(InventarisKostVeld.Waarde.Value, 2, MidpointRounding.AwayFromZero);
 
         if (MinimumVoorraadVeld.Bijwerken && MinimumVoorraadVeld.Waarde.HasValue)
             lijst.MinimumVoorraad = Decimal.Round(MinimumVoorraadVeld.Waarde.Value, 2, MidpointRounding.AwayFromZero);

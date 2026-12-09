@@ -235,10 +235,10 @@
                                     CornerRadius="6"
                                     Padding="10">
                                 <StackPanel Spacing="8">
-                                    <CheckBox Content="Inventariskost bijwerken"
+                                    <CheckBox Content="Minimumvoorraad bijwerken"
                                               Foreground="Black"
-                                              IsChecked="{Binding InventarisKostVeld.Bijwerken}"/>
-                                    <NumericUpDown Value="{Binding InventarisKostVeld.Waarde, Mode=TwoWay}"
+                                              IsChecked="{Binding MinimumVoorraadVeld.Bijwerken}"/>
+                                    <NumericUpDown Value="{Binding MinimumVoorraadVeld.Waarde, Mode=TwoWay}"
                                                    Foreground="Black"
                                                    Increment="0.50"
                                                    FormatString="0.00"/>
@@ -246,21 +246,6 @@
                             </Border>
                         </Grid>
 
-                        <Border Background="{DynamicResource InfoBg}"
-                                BorderBrush="{DynamicResource InfoBorder}"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="10">
-                            <StackPanel Spacing="8">
-                                <CheckBox Content="Minimumvoorraad bijwerken"
-                                          Foreground="Black"
-                                          IsChecked="{Binding MinimumVoorraadVeld.Bijwerken}"/>
-                                <NumericUpDown Value="{Binding MinimumVoorraadVeld.Waarde, Mode=TwoWay}"
-                                               Foreground="Black"
-                                               Increment="0.50"
-                                               FormatString="0.00"/>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 

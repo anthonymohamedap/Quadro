@@ -18,6 +18,7 @@ using QuadroApp.Model.DB;
 using QuadroApp.Service;
 using QuadroApp.Service.Import;
 using QuadroApp.Service.Interfaces;
+using QuadroApp.Service.Model;
 using QuadroApp.Service.Pricing;
 using QuadroApp.Service.Verkoop;
 using QuadroApp.Validation;
@@ -254,6 +255,10 @@ static class Schermen
         ["klanten"] = f => KlantenAsync(f, gearchiveerd: false),
         ["klanten-gearchiveerd"] = f => KlantenAsync(f, gearchiveerd: true),
         ["lijsten-gearchiveerd"] = LijstenGearchiveerdAsync,
+        ["lijsten-prijs"] = LijstenPrijsAsync,
+        ["lijstdialoog-prijs"] = async f => new LijstDialog(await TestGegevens.SeedLijstMetPrijsAsync(f)),
+        ["bulklijsten-prijs"] = BulkLijstenPrijsAsync,
+        ["excel-export-lijsten-prijs"] = ExcelExportLijstenPrijsAsync,
         ["lijsten-importvoorbeeld"] = LijstenImportvoorbeeldAsync,
         ["startklaar-klaar"] = f => StartklaarAsync(f, uitvoeren: true),
         ["standaardkaders"] = StandaardkadersAsync,
@@ -288,6 +293,10 @@ static class Schermen
         ["koppelen"] = (560, 380),
         ["aanmelden-opstart"] = (1040, 720),
         ["lijsten-importvoorbeeld"] = (1040, 760),
+        ["lijsten-prijs"] = (1180, 1010),
+        ["lijstdialoog-prijs"] = (520, 1080),
+        ["bulklijsten-prijs"] = (1120, 1280),
+        ["excel-export-lijsten-prijs"] = (1100, 1600),
         ["koppelen-fout"] = (560, 440),
         ["planning-weekdetail"] = (560, 640),
         ["startklaar"] = (820, 680),
@@ -694,16 +703,52 @@ static class Schermen
             db.TypeLijsten.Add(new TypeLijst { Artikelnummer = "112005/8E", Levcode = "ICO-8E", Leverancier = lev, BreedteCm = 25, Soort = "HOU" });
             await db.SaveChangesAsync();
         }
-        var toast = new TestToastService();
-        var vm = new LijstenViewModel(f, new TestNavigationService(), new TestDialogService(), new LijstDialogService(),
-            new QuadroApp.Service.Import.TypeLijstImportDefinition(new QuadroApp.Service.Import.ImportService(f, new QuadroApp.Service.Import.ClosedXmlExcelParser(), NullLogger<QuadroApp.Service.Import.ImportService>.Instance),
-                new QuadroApp.Service.Import.TypeLijstExcelMap(), new QuadroApp.Service.Import.TypeLijstImportValidator(), new QuadroApp.Service.Import.TypeLijstImportCommitter()),
-            new TypeLijstValidator(f), toast, new TestAuthService());
+        var vm = MaakLijstenVm(f);
         await vm.InitializeAsync();
         vm.ToonGearchiveerd = true;
         for (var i = 0; i < 50 && vm.PagedLijsten.Count == 0; i++) await Task.Delay(50);
         vm.GeselecteerdeLijst = vm.PagedLijsten.FirstOrDefault();
         return new LijstenView { DataContext = vm };
+    }
+
+    static LijstenViewModel MaakLijstenVm(IDbContextFactory<AppDbContext> f) =>
+        new(f, new TestNavigationService(), new TestDialogService(), new LijstDialogService(),
+            new QuadroApp.Service.Import.TypeLijstImportDefinition(new QuadroApp.Service.Import.ImportService(f, new QuadroApp.Service.Import.ClosedXmlExcelParser(), NullLogger<QuadroApp.Service.Import.ImportService>.Instance),
+                new QuadroApp.Service.Import.TypeLijstExcelMap(), new QuadroApp.Service.Import.TypeLijstImportValidator(), new QuadroApp.Service.Import.TypeLijstImportCommitter()),
+            new TypeLijstValidator(f), new TestToastService(), new TestAuthService());
+
+    static async Task<Control> LijstenPrijsAsync(IDbContextFactory<AppDbContext> f)
+    {
+        var lijst = await TestGegevens.SeedLijstMetPrijsAsync(f);
+        var vm = MaakLijstenVm(f);
+        await vm.InitializeAsync();
+        vm.GeselecteerdeLijst = vm.PagedLijsten.Single(l => l.Id == lijst.Id);
+        return new LijstenView { DataContext = vm };
+    }
+
+    static async Task<Control> BulkLijstenPrijsAsync(IDbContextFactory<AppDbContext> f)
+    {
+        var lijst = await TestGegevens.SeedLijstMetPrijsAsync(f);
+        var vm = new BulkLijstenViewModel(f, new TypeLijstValidator(f), new TestToastService(), new TestAuthService());
+        await vm.InitializeAsync();
+        vm.UpdateSelectedLijsten(vm.FilteredLijsten.Where(l => l.Id == lijst.Id));
+        vm.BijwerkPrijsPerMeter = true;
+        vm.NieuwePrijsPerMeter = 7.25m;
+        return new BulkLijstenWindow { DataContext = vm };
+    }
+
+    static async Task<Control> ExcelExportLijstenPrijsAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await TestGegevens.SeedLijstMetPrijsAsync(f);
+        var instellingen = new TestAppSettingsProvider
+        {
+            LastExportDataset = ExcelExportDataset.Lijsten,
+            LastExportFolder = Path.GetTempPath()
+        };
+        var vm = new ExportCenterViewModel(new TestNavigationService(), new CentralExcelExportService(f),
+            new TestFilePickerService(), new TestPathOpener(), instellingen, new TestToastService());
+        await vm.InitializeAsync();
+        return new ExportCenterView { DataContext = vm };
     }
 
     static async Task<Control> HomeAsync(IDbContextFactory<AppDbContext> f, bool metVandaag, bool voorraadOpen = false)
@@ -734,6 +779,26 @@ static class Schermen
 /// 398 (afgehaald en betaald).</summary>
 static partial class TestGegevens
 {
+    public static async Task<TypeLijst> SeedLijstMetPrijsAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var lijst = new TypeLijst
+        {
+            Artikelnummer = "DEMO-PRIJS-01",
+            Levcode = "PRIJS-01",
+            Leverancier = new Leverancier { Naam = "DEM" },
+            Soort = "HOU",
+            BreedteCm = 2.5m,
+            PrijsPerMeter = 6.50m,
+            InventarisKost = 5.20m,
+            VoorraadMeter = 12m,
+            MinimumVoorraad = 3m
+        };
+        db.TypeLijsten.Add(lijst);
+        await db.SaveChangesAsync();
+        return lijst;
+    }
+
     public static async Task SeedLijstenImportvoorbeeldAsync(IDbContextFactory<AppDbContext> f)
     {
         await using var db = await f.CreateDbContextAsync();
