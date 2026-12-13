@@ -76,6 +76,17 @@ public class VerkoopDossierViewModelTests
         Assert.Equal(verwacht, VerkoopDossierViewModel.HoofdKnopVoor(info));
     }
 
+    [Theory]
+    [InlineData(OfferteStatus.Goedgekeurd, WerkBonStatus.Gepland, "Terug naar planning ▶")]
+    [InlineData(OfferteStatus.InProductie, WerkBonStatus.InUitvoering, "Naar huidige stap ▶")]
+    [InlineData(OfferteStatus.Afgewerkt, WerkBonStatus.Afgewerkt, "Naar huidige stap ▶")]
+    public void Vanuit_de_offerte_na_plannen_terug_naar_de_planning(OfferteStatus status, WerkBonStatus wb, string verwacht)
+    {
+        // Wens Veerle 10/12: plannen → terug naar de offerte (voorschot, afdrukken) → terug naar de planning.
+        var info = VerkoopStapResolver.Bepaal(status, wb, null, 10m);
+        Assert.Equal(verwacht, VerkoopDossierViewModel.NaarHuidigeStapKnopVoor(info));
+    }
+
     [Fact]
     public void Kopregel_met_adres_telefoon_en_afhaaldatum()
     {

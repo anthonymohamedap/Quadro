@@ -312,6 +312,22 @@
 
                 <!-- US-92: stap 2 = de planning van deze werkbon (zelfde kalender als de pagina Planning):
                      inlijstingen van de werkbon rechts, slepen of "Plan op geselecteerde dag". -->
+                <!-- Wens Veerle 10/12: na het plannen terug naar de offerte (voorschot, aanpassen, bestelbon afdrukken) -->
+                <Border IsVisible="{Binding IsNaPlannenMeldingZichtbaar}" MaxWidth="1100" HorizontalAlignment="Left"
+                        Background="{DynamicResource SuccessBg}" BorderBrush="{DynamicResource SuccessBorder}" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding NaPlannenTekst}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="Volgende stap: terug naar de offerte om het voorschot in te geven, nog aan te passen wat nodig is en de bestelbon af te drukken."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="◀ Terug naar offerte" Command="{Binding OfferteAanpassenVanuitStapCommand}"
+                                Classes="AccentBtn" Padding="12,6" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+
                 <Panel IsVisible="{Binding IsPlanningZichtbaar}">
                     <planning:WerkbonPlanner DataContext="{Binding Planner}"/>
                 </Panel>
@@ -454,7 +470,7 @@
                     <Button Content="🖨 Bestelbon afdrukken" Command="{Binding BestelbonDetail.AfdrukkenCommand, FallbackValue={x:Null}}"
                             IsVisible="{Binding IsStap45Zichtbaar}" IsEnabled="{Binding HeeftBestelbonDetail}"
                             Padding="12,6" CornerRadius="6"/>
-                    <Button Content="Naar huidige stap ▶" Command="{Binding NaarHuidigeStapCommand}"
+                    <Button Content="{Binding NaarHuidigeStapTekst}" Command="{Binding NaarHuidigeStapCommand}"
                             IsVisible="{Binding IsTerugGekeken}" Classes="AccentBtn" Padding="12,6"/>
                     <Button Content="{Binding HoofdKnopTekst}" Command="{Binding HoofdKnopCommand}"
                             IsVisible="{Binding IsHoofdKnopZichtbaar}" Classes="AccentBtn" Padding="12,6"/>

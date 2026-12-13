@@ -153,6 +153,14 @@ static class Schermen
             await p.PlanOpDagCommand.ExecuteAsync(null);
             await Task.Delay(800);
         }),
+        // Wens Veerle 10/12: alles ingepland → melding met "Terug naar offerte"; daarna stap 1 bewerkbaar.
+        ["dossier-2-alles-gepland"] = f => DossierAsync(f, 412, daarna: PlanAllesAsync),
+        ["dossier-1-na-plannen"] = f => DossierAsync(f, 412, daarna: async vm =>
+        {
+            await PlanAllesAsync(vm);
+            await vm.OfferteAanpassenVanuitStapCommand.ExecuteAsync(null);
+            vm.Stap1!.SelectedRegel = vm.Stap1.Regels.FirstOrDefault();
+        }),
         ["dossier-1-lang"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 419, daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First(); return Task.CompletedTask; }); },
         ["dossier-1-terug-412"] = f => DossierAsync(f, 412, bekijk: QuadroApp.Service.Verkoop.VerkoopStap.Offerte,
             daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.FirstOrDefault(); return Task.CompletedTask; }),
@@ -286,6 +294,8 @@ static class Schermen
         ["planning-pagina"] = (1440, 1300),
         ["planning-pagina-werkbon"] = (1440, 1300),
         ["dossier-2-gepland"] = (1440, 1500),
+        ["dossier-2-alles-gepland"] = (1440, 1500),
+        ["dossier-1-na-plannen"] = (1440, 1400),
         ["dossier-2-delen"] = (1440, 1500),
         ["bestelbon-voorbeeld"] = (860, 620),
         ["dossier-2-maand"] = (1440, 1300),
@@ -446,6 +456,17 @@ static class Schermen
         await vm.LoadAsync();
         vm.GeselecteerdeFasefilter = vm.Fasefilters.Single(optie => optie.Fase == fase);
         return new OffertesLijstView { DataContext = vm };
+    }
+
+    /// <summary>Plant elke inlijsting van de werkbon op een werkdag over enkele dagen (stap 2).</summary>
+    static async Task PlanAllesAsync(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm)
+    {
+        var p = vm.Planner!;
+        var dag = p.Dagen.First(d => d.KanPlannen && d.Datum > DateTime.Today.AddDays(4));
+        p.KiesDagCommand.Execute(dag);
+        foreach (var r in p.Regels) r.IsSelected = true;
+        await p.PlanOpDagCommand.ExecuteAsync(null);
+        await Task.Delay(800);
     }
 
     static async Task BevestigMetWerkbonAsync(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm)

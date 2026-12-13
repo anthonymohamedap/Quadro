@@ -101,12 +101,13 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTerugGekeken), nameof(StapTeller), nameof(KanVorigeStap),
         nameof(BekekenTitel), nameof(BekekenUitleg), nameof(IsHoofdKnopZichtbaar), nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop),
-        nameof(IsStap1Zichtbaar), nameof(IsSamenvattingZichtbaar), nameof(IsBestelbonKnopZichtbaar), nameof(IsOfferteAanpassenZichtbaar))]
+        nameof(IsStap1Zichtbaar), nameof(IsSamenvattingZichtbaar), nameof(IsBestelbonKnopZichtbaar), nameof(IsOfferteAanpassenZichtbaar),
+        nameof(IsNaPlannenMeldingZichtbaar))]
     private VerkoopStap bekekenStap = VerkoopStap.Offerte;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTerugGekeken), nameof(IsHoofdKnopZichtbaar), nameof(IsBestelbonKnopZichtbaar),
-        nameof(IsOfferteAanpassenZichtbaar))]
+        nameof(IsOfferteAanpassenZichtbaar), nameof(NaarHuidigeStapTekst), nameof(IsNaPlannenMeldingZichtbaar))]
     private VerkoopStapInfo? info;
 
     // ── US-91: stap 1 = het offertescherm in het dossier ─────────────────────
@@ -119,13 +120,21 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
 
     /// <summary>Na het akkoord: "Offerte aanpassen…" maakt de teruggekeken stap 1 bewerkbaar (beslist 02/11).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOfferteAanpassenZichtbaar), nameof(TerugGekekenTekst))]
+    [NotifyPropertyChangedFor(nameof(IsOfferteAanpassenZichtbaar), nameof(TerugGekekenTekst), nameof(IsBestelbonKnopZichtbaar))]
     private bool isOfferteAanpassen;
 
     /// <summary>Melding bovenaan een teruggekeken stap.</summary>
     public string TerugGekekenTekst => IsOfferteAanpassen
-        ? "Offerte aanpassen — wijzigingen worden bewaard als je deze stap verlaat."
+        ? "Offerte aanpassen — geef hier het voorschot in, pas aan wat nodig is en druk de bestelbon af. "
+          + "Wijzigingen worden bewaard als je deze stap verlaat."
         : "Terug gekeken — enkel bekijken, er wordt niets teruggezet.";
+
+    /// <summary>Wens Veerle 10/12: vanuit de offerte na het plannen terug naar de planning.</summary>
+    public string NaarHuidigeStapTekst => NaarHuidigeStapKnopVoor(Info);
+
+    public static string NaarHuidigeStapKnopVoor(VerkoopStapInfo? info) => info is { Huidig: VerkoopStap.Werkbon }
+        ? "Terug naar planning ▶"
+        : "Naar huidige stap ▶";
 
     /// <summary>"bewaard ✓" of "nog niet bewaard" (automatisch bewaren bij het verlaten van stap 1).</summary>
     [ObservableProperty] private string? bewaardTekst;
@@ -144,15 +153,28 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
 
     /// <summary>US-92 — de planner van stap 2 (mock): werkdagen links, inlijstingen van de werkbon rechts.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop), nameof(IsSamenvattingZichtbaar))]
+    [NotifyPropertyChangedFor(nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop), nameof(IsSamenvattingZichtbaar),
+        nameof(IsNaPlannenMeldingZichtbaar))]
     private WerkbonPlannerViewModel? planner;
+
+    /// <summary>
+    /// Wens Veerle 10/12: zodra alles ingepland is, wijst stap 2 de weg terug naar de offerte om het
+    /// voorschot in te geven, nog aan te passen en de bestelbon af te drukken (prijs → plannen → voorschot → afdrukken).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNaPlannenMeldingZichtbaar))]
+    private bool isAllesIngepland;
+
+    [ObservableProperty] private string? naPlannenTekst;
+
+    public bool IsNaPlannenMeldingZichtbaar => IsPlanningZichtbaar && IsAllesIngepland;
 
     /// <summary>"Plan eerst alle inlijstingen…" in de voetbalk, naast Start productie (mock stap 2).</summary>
     public string? VoetMelding => IsPlanningZichtbaar && Meldingen.Count > 0 ? string.Join(" ", Meldingen) : null;
 
     private bool _vernieuwtNaPlanning;
     public bool IsSamenvattingZichtbaar => !IsStap1Zichtbaar && !IsPlanningZichtbaar && !IsStap3Zichtbaar && !IsStap45Zichtbaar;
-    public bool IsBestelbonKnopZichtbaar => IsStap1Zichtbaar && !IsTerugGekeken;
+    public bool IsBestelbonKnopZichtbaar => IsStap1Zichtbaar && (!IsTerugGekeken || IsOfferteAanpassen);
     public bool IsOfferteAanpassenZichtbaar =>
         IsStap1Zichtbaar && IsTerugGekeken && !IsOfferteAanpassen && Stap1 is { IsAlleenLezen: false } && Info is { IsGeannuleerd: false };
 
@@ -349,6 +371,8 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         var wb = o.WerkBon;
         Gegevens.Clear();
         Meldingen.Clear();
+        IsAllesIngepland = false;
+        NaPlannenTekst = null;
         ToontOfferteKnop = ToontWerkbonKnoppen = ToontBestelbonKnop = false;
 
         switch (BekekenStap)
@@ -381,6 +405,11 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
                 {
                     foreach (var m in await _dossier.WatOntbreektVoorProductieAsync(OfferteId))
                         Meldingen.Add(m);
+                    IsAllesIngepland = Meldingen.Count == 0 && o.Regels.Count > 0;
+                    if (IsAllesIngepland)
+                        NaPlannenTekst = _regel!.AfhaalDatum is { } afhaal
+                            ? $"Alles is ingepland. Afhalen op {afhaal.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("nl-BE"))}."
+                            : "Alles is ingepland.";
                     await LaadPlanningAsync(wb.Id);
                 }
                 ToontWerkbonKnoppen = true;
