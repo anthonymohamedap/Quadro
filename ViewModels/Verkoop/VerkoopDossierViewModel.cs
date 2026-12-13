@@ -101,13 +101,12 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTerugGekeken), nameof(StapTeller), nameof(KanVorigeStap),
         nameof(BekekenTitel), nameof(BekekenUitleg), nameof(IsHoofdKnopZichtbaar), nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop),
-        nameof(IsStap1Zichtbaar), nameof(IsSamenvattingZichtbaar), nameof(IsBestelbonKnopZichtbaar), nameof(IsOfferteAanpassenZichtbaar),
-        nameof(IsNaPlannenMeldingZichtbaar))]
+        nameof(IsStap1Zichtbaar), nameof(IsSamenvattingZichtbaar), nameof(IsBestelbonKnopZichtbaar), nameof(IsOfferteAanpassenZichtbaar))]
     private VerkoopStap bekekenStap = VerkoopStap.Offerte;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTerugGekeken), nameof(IsHoofdKnopZichtbaar), nameof(IsBestelbonKnopZichtbaar),
-        nameof(IsOfferteAanpassenZichtbaar), nameof(NaarHuidigeStapTekst), nameof(IsNaPlannenMeldingZichtbaar))]
+        nameof(IsOfferteAanpassenZichtbaar), nameof(NaarHuidigeStapTekst))]
     private VerkoopStapInfo? info;
 
     // ── US-91: stap 1 = het offertescherm in het dossier ─────────────────────
@@ -153,21 +152,15 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
 
     /// <summary>US-92 — de planner van stap 2 (mock): werkdagen links, inlijstingen van de werkbon rechts.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop), nameof(IsSamenvattingZichtbaar),
-        nameof(IsNaPlannenMeldingZichtbaar))]
+    [NotifyPropertyChangedFor(nameof(IsPlanningZichtbaar), nameof(ToontPlanningKnop), nameof(IsSamenvattingZichtbaar))]
     private WerkbonPlannerViewModel? planner;
 
     /// <summary>
-    /// Wens Veerle 10/12: zodra alles ingepland is, wijst stap 2 de weg terug naar de offerte om het
-    /// voorschot in te geven, nog aan te passen en de bestelbon af te drukken (prijs → plannen → voorschot → afdrukken).
+    /// Wens Veerle 10/12: zodra de laatste inlijsting ingepland is, gaat het dossier vanzelf terug naar de
+    /// offerte om het voorschot in te geven, nog aan te passen en de bestelbon af te drukken
+    /// (prijs → plannen → voorschot → afdrukken).
     /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNaPlannenMeldingZichtbaar))]
-    private bool isAllesIngepland;
-
-    [ObservableProperty] private string? naPlannenTekst;
-
-    public bool IsNaPlannenMeldingZichtbaar => IsPlanningZichtbaar && IsAllesIngepland;
+    private bool _isAllesIngepland;
 
     /// <summary>"Plan eerst alle inlijstingen…" in de voetbalk, naast Start productie (mock stap 2).</summary>
     public string? VoetMelding => IsPlanningZichtbaar && Meldingen.Count > 0 ? string.Join(" ", Meldingen) : null;
@@ -371,8 +364,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         var wb = o.WerkBon;
         Gegevens.Clear();
         Meldingen.Clear();
-        IsAllesIngepland = false;
-        NaPlannenTekst = null;
+        _isAllesIngepland = false;
         ToontOfferteKnop = ToontWerkbonKnoppen = ToontBestelbonKnop = false;
 
         switch (BekekenStap)
@@ -405,11 +397,7 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
                 {
                     foreach (var m in await _dossier.WatOntbreektVoorProductieAsync(OfferteId))
                         Meldingen.Add(m);
-                    IsAllesIngepland = Meldingen.Count == 0 && o.Regels.Count > 0;
-                    if (IsAllesIngepland)
-                        NaPlannenTekst = _regel!.AfhaalDatum is { } afhaal
-                            ? $"Alles is ingepland. Afhalen op {afhaal.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("nl-BE"))}."
-                            : "Alles is ingepland.";
+                    _isAllesIngepland = Meldingen.Count == 0 && o.Regels.Count > 0;
                     await LaadPlanningAsync(wb.Id);
                 }
                 ToontWerkbonKnoppen = true;
@@ -702,10 +690,27 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         try
         {
             await Task.Delay(300);   // meerdere wijzigingen na één actie samen afhandelen
+            var wasAllesIngepland = _isAllesIngepland;
             await LaadAsync();
+            await SpringNaarOfferteNaPlannenAsync(wasAllesIngepland);
         }
         finally { _vernieuwtNaPlanning = false; }
     }
+
+    /// <summary>Wens Veerle 10/12: de laatste inlijsting is net ingepland → vanzelf naar de offerte (stap 1, bewerkbaar).</summary>
+    private async Task SpringNaarOfferteNaPlannenAsync(bool wasAllesIngepland)
+    {
+        if (!MoetNaarOfferteNaPlannen(wasAllesIngepland, _isAllesIngepland, BekekenStap, IsTerugGekeken)) return;
+        await OfferteAanpassenVanuitStapAsync();
+        _toast.Success("Alles is ingepland. Geef nu het voorschot in en druk de bestelbon af.");
+    }
+
+    /// <summary>
+    /// Pure regel (testbaar): enkel op het moment dat de laatste inlijsting in stap 2 ingepland wordt,
+    /// niet bij herplannen van een volledig geplande werkbon en niet bij het terugkijken.
+    /// </summary>
+    public static bool MoetNaarOfferteNaPlannen(bool wasAllesIngepland, bool isAllesIngepland, VerkoopStap bekeken, bool terugGekeken)
+        => !wasAllesIngepland && isAllesIngepland && bekeken == VerkoopStap.Werkbon && !terugGekeken;
 
     [RelayCommand]
     private async Task OpenPlanningAsync()
@@ -716,8 +721,13 @@ public partial class VerkoopDossierViewModel : ObservableObject, IParameterRecei
         StopBewaardTimer();
         StopPlanning();
         var dossier = this;
+        var wasAllesIngepland = _isAllesIngepland;
         await PlanningPaginaViewModel.ToonAsync(_nav, _factory, _werkBonWorkflow, _toast, _workflow,
-            wb.Id, () => _nav.NavigateToAsync(dossier));
+            wb.Id, async () =>
+            {
+                await _nav.NavigateToAsync(dossier);   // herlaadt op de huidige stap
+                await dossier.SpringNaarOfferteNaPlannenAsync(wasAllesIngepland);
+            });
     }
 
     [RelayCommand]

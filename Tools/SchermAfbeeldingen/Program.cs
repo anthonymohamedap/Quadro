@@ -153,13 +153,11 @@ static class Schermen
             await p.PlanOpDagCommand.ExecuteAsync(null);
             await Task.Delay(800);
         }),
-        // Wens Veerle 10/12: alles ingepland → melding met "Terug naar offerte"; daarna stap 1 bewerkbaar.
-        ["dossier-2-alles-gepland"] = f => DossierAsync(f, 412, daarna: PlanAllesAsync),
+        // Wens Veerle 10/12: de laatste inlijsting inplannen → het dossier springt vanzelf naar stap 1 (bewerkbaar).
         ["dossier-1-na-plannen"] = f => DossierAsync(f, 412, daarna: async vm =>
         {
             await PlanAllesAsync(vm);
-            await vm.OfferteAanpassenVanuitStapCommand.ExecuteAsync(null);
-            vm.Stap1!.SelectedRegel = vm.Stap1.Regels.FirstOrDefault();
+            if (vm.Stap1 is not null) vm.Stap1.SelectedRegel = vm.Stap1.Regels.FirstOrDefault();
         }),
         ["dossier-1-lang"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 419, daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First(); return Task.CompletedTask; }); },
         ["dossier-1-terug-412"] = f => DossierAsync(f, 412, bekijk: QuadroApp.Service.Verkoop.VerkoopStap.Offerte,
@@ -294,7 +292,6 @@ static class Schermen
         ["planning-pagina"] = (1440, 1300),
         ["planning-pagina-werkbon"] = (1440, 1300),
         ["dossier-2-gepland"] = (1440, 1500),
-        ["dossier-2-alles-gepland"] = (1440, 1500),
         ["dossier-1-na-plannen"] = (1440, 1400),
         ["dossier-2-delen"] = (1440, 1500),
         ["bestelbon-voorbeeld"] = (860, 620),
