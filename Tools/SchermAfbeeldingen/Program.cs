@@ -256,6 +256,9 @@ static class Schermen
         ["klanten-gearchiveerd"] = f => KlantenAsync(f, gearchiveerd: true),
         ["lijsten-gearchiveerd"] = LijstenGearchiveerdAsync,
         ["lijsten-prijs"] = LijstenPrijsAsync,
+        ["lijsten-afdrukken"] = LijstenAfdrukkenAsync,
+        ["lijsten-pdf-overzicht"] = f => LijstenPdfAsync(f, QuadroApp.Service.LijstenAfdruk.Overzicht),
+        ["lijsten-pdf-inventaris"] = f => LijstenPdfAsync(f, QuadroApp.Service.LijstenAfdruk.Inventaris),
         ["lijstdialoog-prijs"] = async f => new LijstDialog(await TestGegevens.SeedLijstMetPrijsAsync(f)),
         ["bulklijsten-prijs"] = BulkLijstenPrijsAsync,
         ["excel-export-lijsten-prijs"] = ExcelExportLijstenPrijsAsync,
@@ -724,6 +727,41 @@ static class Schermen
         for (var i = 0; i < 50 && vm.PagedLijsten.Count == 0; i++) await Task.Delay(50);
         vm.GeselecteerdeLijst = vm.PagedLijsten.FirstOrDefault();
         return new LijstenView { DataContext = vm };
+    }
+
+    /// <summary>Klantgesprek 10/12/2026: lijsten van één leverancier afdrukken (overzicht of inventaris).</summary>
+    static async Task SeedLijstenVoorAfdrukAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var eur = new Leverancier { Naam = "EUR" };
+        var cam = new Leverancier { Naam = "CAM" };
+        db.TypeLijsten.AddRange(
+            new TypeLijst { Artikelnummer = "426/3H", Levcode = "426", Leverancier = eur, BreedteCm = 1.4m, Soort = "HOU", PrijsPerMeter = 8.40m, VoorraadMeter = 11.1m, MinimumVoorraad = 5m, Opmerking = "WORTELHOUT BRUIN" },
+            new TypeLijst { Artikelnummer = "369/2L", Levcode = "369", Leverancier = eur, BreedteCm = 3.8m, Soort = "HOU", PrijsPerMeter = 0m, VoorraadMeter = 0.1m, Opmerking = "rood met goud" },
+            new TypeLijst { Artikelnummer = "512/7A", Levcode = "512", Leverancier = eur, BreedteCm = 2.5m, Soort = "ALU", PrijsPerMeter = 6.95m, VoorraadMeter = 24m, MinimumVoorraad = 10m, Opmerking = "zilver mat" },
+            new TypeLijst { Artikelnummer = "KI-01-0270", Levcode = "KI-01-0270", Leverancier = cam, BreedteCm = 2m, Soort = "HOU", PrijsPerMeter = 7.10m, VoorraadMeter = 3.4m, Opmerking = "LICHTBRUIN MET GOUD AFHELLEND" });
+        await db.SaveChangesAsync();
+    }
+
+    static async Task<Control> LijstenAfdrukkenAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await SeedLijstenVoorAfdrukAsync(f);
+        var vm = MaakLijstenVm(f);
+        await vm.InitializeAsync();
+        vm.Zoekterm = "EUR";
+        return new LijstenView { DataContext = vm };
+    }
+
+    static async Task<Control> LijstenPdfAsync(IDbContextFactory<AppDbContext> f, QuadroApp.Service.LijstenAfdruk soort)
+    {
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+        await SeedLijstenVoorAfdrukAsync(f);
+        var vm = MaakLijstenVm(f);
+        await vm.InitializeAsync();
+        vm.Zoekterm = "EUR";
+        var pad = new QuadroApp.Service.PdfLijstenExporter().Export(vm.FilteredLijsten.ToList(), soort,
+            LijstenViewModel.AfdrukFilterTekst(vm.Zoekterm, false), Path.Combine(Path.GetTempPath(), "quadro-lijsten-pdf"));
+        return new TextBlock { Text = Path.GetFullPath(pad) };
     }
 
     static LijstenViewModel MaakLijstenVm(IDbContextFactory<AppDbContext> f) =>
