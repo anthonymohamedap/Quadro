@@ -454,7 +454,7 @@
                     <Button Content="🖨 Bestelbon afdrukken" Command="{Binding BestelbonDetail.AfdrukkenCommand, FallbackValue={x:Null}}"
                             IsVisible="{Binding IsStap45Zichtbaar}" IsEnabled="{Binding HeeftBestelbonDetail}"
                             Padding="12,6" CornerRadius="6"/>
-                    <Button Content="Naar huidige stap ▶" Command="{Binding NaarHuidigeStapCommand}"
+                    <Button Content="{Binding NaarHuidigeStapTekst}" Command="{Binding NaarHuidigeStapCommand}"
                             IsVisible="{Binding IsTerugGekeken}" Classes="AccentBtn" Padding="12,6"/>
                     <Button Content="{Binding HoofdKnopTekst}" Command="{Binding HoofdKnopCommand}"
                             IsVisible="{Binding IsHoofdKnopZichtbaar}" Classes="AccentBtn" Padding="12,6"/>
