@@ -69,6 +69,16 @@
                         <Button Content="🗑️ Verwijderen" Command="{Binding DeleteCommand}" Classes="MainBtn" Margin="0,0,6,6" IsVisible="{Binding MagPrijzenWijzigen}"/>
                         <Button Content="💾 Opslaan" Command="{Binding SaveCommand}" Classes="MainBtn" Margin="0,0,6,6" IsVisible="{Binding MagPrijzenWijzigen}"/>
                         <Button Content="🔄 Ververs" Command="{Binding RefreshCommand}" Classes="MainBtn" Margin="0,0,6,6"/>
+                        <!-- Klantgesprek 10/12/2026: afdrukken wat er op het scherm staat (filter eerst op bv. de leverancier) -->
+                        <Button Content="🖨️ Afdrukken ▾" Classes="MainBtn" Margin="0,0,6,6"
+                                ToolTip.Tip="Drukt de lijsten af die nu zichtbaar zijn. Zoek eerst op bv. de leverancier.">
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="Lijstenoverzicht (met prijs per meter)" Command="{Binding AfdrukkenOverzichtCommand}"/>
+                                    <MenuItem Header="Inventarislijst (om te tellen)" Command="{Binding AfdrukkenInventarisCommand}"/>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                         <Button Content="📥 Excel-import" Command="{Binding ImportExcelCommand}" Classes="MainBtn" Margin="0,0,6,6" IsVisible="{Binding MagPrijzenWijzigen}"/>
                         <Button Content="🧩 Bulk bijwerken" Command="{Binding BulkPrijsUpdateCommand}" Classes="MainBtn" Margin="0,0,0,6" IsVisible="{Binding MagPrijzenWijzigen}"/>
                         </WrapPanel>

@@ -112,8 +112,9 @@ public partial class BestelbonnenViewModel : AsyncViewModelBase, IAsyncInitializ
     [ObservableProperty] private bool heeftExterneFactuur;
     private bool _laadtFactuur;
 
-    /// <summary>Enkel een definitieve bon (met volgnummer) kan een factuur hebben; ook na betaling aan te passen.</summary>
-    public bool KanExterneFactuur => GeselecteerdeBestelbon is { Id: > 0, IsVoorlopig: false };
+    /// <summary>Elke bewaarde bon, ook een voorlopige: zo kan een voorschotfactuur al aangevinkt worden vóór
+    /// de planning. Het vinkje blijft staan wanneer de bon zijn definitieve nummer krijgt; ook na betaling aan te passen.</summary>
+    public bool KanExterneFactuur => GeselecteerdeBestelbon is { Id: > 0 };
 
     partial void OnHeeftExterneFactuurChanged(bool value)
     {
