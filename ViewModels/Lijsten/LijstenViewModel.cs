@@ -300,6 +300,56 @@ public partial class LijstenViewModel : ObservableObject, IAsyncInitializable
     [RelayCommand]
     private async Task RefreshAsync() => await LoadAsync();
 
+    // ── Klantgesprek 10/12/2026: de zichtbare (gefilterde) lijsten afdrukken, bv. alle lijsten van één leverancier ──
+    [RelayCommand]
+    private Task AfdrukkenOverzichtAsync() => AfdrukkenAsync(QuadroApp.Service.LijstenAfdruk.Overzicht);
+
+    [RelayCommand]
+    private Task AfdrukkenInventarisAsync() => AfdrukkenAsync(QuadroApp.Service.LijstenAfdruk.Inventaris);
+
+    /// <summary>"zoekterm "EUR"" of null zonder zoekterm; gearchiveerde lijsten staan er apart bij.</summary>
+    public static string? AfdrukFilterTekst(string? zoekterm, bool gearchiveerd)
+    {
+        var delen = new List<string>();
+        if (!string.IsNullOrWhiteSpace(zoekterm)) delen.Add($"zoekterm \"{zoekterm.Trim()}\"");
+        if (gearchiveerd) delen.Add("gearchiveerde lijsten");
+        return delen.Count == 0 ? null : string.Join(", ", delen);
+    }
+
+    private async Task AfdrukkenAsync(QuadroApp.Service.LijstenAfdruk soort)
+    {
+        if (IsBusy) return;
+        if (FilteredLijsten.Count == 0)
+        {
+            _toast.Warning("Geen lijsten om af te drukken.");
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            var lijsten = FilteredLijsten.ToList();
+            var filter = AfdrukFilterTekst(Zoekterm, ToonGearchiveerd);
+            var path = await Task.Run(() => new QuadroApp.Service.PdfLijstenExporter().Export(lijsten, soort, filter));
+
+            if (!System.IO.File.Exists(path))
+            {
+                _toast.Error("PDF kon niet aangemaakt worden.");
+                return;
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _toast.Error($"Afdrukken mislukt: {ex.InnerException?.Message ?? ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     partial void OnToonGearchiveerdChanged(bool value)
     {
         GeselecteerdeLijst = null;

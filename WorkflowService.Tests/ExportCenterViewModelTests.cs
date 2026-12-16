@@ -12,6 +12,43 @@ namespace WorkflowService.Tests;
 
 public sealed class ExportCenterViewModelTests
 {
+    private static List<ExportEntiteitOptie> Lijsten() =>
+    [
+        new() { Id = 1, Label = "EUR-101", Beschrijving = "Eurolijsten" },
+        new() { Id = 2, Label = "EUR-102", Beschrijving = "Eurolijsten" },
+        new() { Id = 3, Label = "NIE-201", Beschrijving = "Nielsen" },
+    ];
+
+    [Fact]
+    public void Export_zonder_filter_en_zonder_vinkjes_neemt_alles()
+    {
+        Assert.Empty(ExportCenterViewModel.ExportIds(Lijsten(), ""));   // leeg = alle records
+    }
+
+    [Fact]
+    public void Export_met_filter_neemt_enkel_de_gevonden_lijsten()
+    {
+        // Wens Veerle 10/12: filter op Eurolijsten → enkel die lijsten, ook zonder vinkjes.
+        Assert.Equal(new[] { 1, 2 }, ExportCenterViewModel.ExportIds(Lijsten(), "euro"));
+    }
+
+    [Fact]
+    public void Weggefilterde_vinkjes_gaan_niet_mee()
+    {
+        var lijsten = Lijsten();
+        lijsten[2].IsGeselecteerd = true;   // Nielsen aangevinkt, daarna gefilterd op euro
+        lijsten[0].IsGeselecteerd = true;
+        Assert.Equal(new[] { 1 }, ExportCenterViewModel.ExportIds(lijsten, "euro"));
+        Assert.Equal("1 van 2 gevonden records geselecteerd.", ExportCenterViewModel.SelectieTekst(lijsten, "euro"));
+    }
+
+    [Fact]
+    public void Filter_zonder_resultaat_exporteert_niets()
+    {
+        Assert.Empty(ExportCenterViewModel.ExportIds(Lijsten(), "xyz"));
+        Assert.Equal("Geen records voor deze zoekterm.", ExportCenterViewModel.SelectieTekst(Lijsten(), "xyz"));
+    }
+
     [Fact]
     public async Task InitializeAsync_HersteltOpgeslagenPresetEnMap()
     {

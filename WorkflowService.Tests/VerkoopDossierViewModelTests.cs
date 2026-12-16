@@ -76,6 +76,27 @@ public class VerkoopDossierViewModelTests
         Assert.Equal(verwacht, VerkoopDossierViewModel.HoofdKnopVoor(info));
     }
 
+    [Theory]
+    [InlineData(OfferteStatus.Goedgekeurd, WerkBonStatus.Gepland, "Terug naar planning ▶")]
+    [InlineData(OfferteStatus.InProductie, WerkBonStatus.InUitvoering, "Naar huidige stap ▶")]
+    [InlineData(OfferteStatus.Afgewerkt, WerkBonStatus.Afgewerkt, "Naar huidige stap ▶")]
+    public void Vanuit_de_offerte_na_plannen_terug_naar_de_planning(OfferteStatus status, WerkBonStatus wb, string verwacht)
+    {
+        // Wens Veerle 10/12: plannen → terug naar de offerte (voorschot, afdrukken) → terug naar de planning.
+        var info = VerkoopStapResolver.Bepaal(status, wb, null, 10m);
+        Assert.Equal(verwacht, VerkoopDossierViewModel.NaarHuidigeStapKnopVoor(info));
+    }
+
+    [Theory]
+    [InlineData(false, true, VerkoopStap.Werkbon, false, true)]    // laatste inlijsting net ingepland
+    [InlineData(true, true, VerkoopStap.Werkbon, false, false)]    // herplannen: alles was al gepland
+    [InlineData(false, false, VerkoopStap.Werkbon, false, false)]  // nog niet alles gepland
+    [InlineData(false, true, VerkoopStap.Werkbon, true, false)]    // stap 2 enkel teruggekeken
+    [InlineData(false, true, VerkoopStap.Offerte, false, false)]   // niet in de planning
+    public void Na_het_plannen_van_de_laatste_inlijsting_vanzelf_naar_de_offerte(
+        bool was, bool nu, VerkoopStap bekeken, bool terugGekeken, bool verwacht)
+        => Assert.Equal(verwacht, VerkoopDossierViewModel.MoetNaarOfferteNaPlannen(was, nu, bekeken, terugGekeken));
+
     [Fact]
     public void Kopregel_met_adres_telefoon_en_afhaaldatum()
     {

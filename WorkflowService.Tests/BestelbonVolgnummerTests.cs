@@ -117,6 +117,50 @@ public class BestelbonVolgnummerTests
         Assert.True((await check.Bestelbonnen.SingleAsync(b => b.OfferteId == nietGepland)).IsVoorlopig);
     }
 
+    /// <summary>Klantgesprek 10/12: voorschotfactuur op een voorlopige bon. De vlag "factuur gemaakt in het
+    /// externe systeem" en het voorschot moeten de nummering bij de eerste planning overleven.</summary>
+    [Fact]
+    public async Task Externe_factuur_en_voorschot_op_voorlopige_bon_blijven_na_de_planning()
+    {
+        await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+        var sut = Sut(scope.Factory);
+        var id = await SeedAsync(scope, 412, OfferteStatus.Verzonden);
+        var voorlopig = await sut.MaakBestelbonVanOfferteAsync(id);
+        var (planning, werkBonId, regelId) = await BevestigAsync(scope, sut, id);
+
+        await using (var db = await scope.Factory.CreateDbContextAsync())
+        {
+            var f = await db.Bestelbonnen.FindAsync(voorlopig.Id);
+            f!.HeeftExterneFactuur = true;
+            db.Ontvangsten.Add(new Ontvangst
+            {
+                Soort = OntvangstSoort.Voorschot, OfferteId = id, Datum = DateTime.Today,
+                Betaalwijze = Betaalwijze.Cash, BedragIncl = 50m
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var overzichtService = new BetalingsOverzichtService(scope.Factory);
+        var voor = Assert.Single(Assert.Single((await overzichtService.GetOverzichtAsync(DateTime.Today, DateTime.Today)).Dagen).Regels);
+        Assert.Equal("voorlopig · 412", voor.Bon);
+        Assert.True(voor.HeeftExterneFactuur);
+
+        await planning.PlanRegelMetDagCapaciteitAsync(werkBonId, regelId, DateTime.Today.AddDays(1), 30, 480);
+
+        await using var check = await scope.Factory.CreateDbContextAsync();
+        var bon = await check.Bestelbonnen.SingleAsync(b => b.OfferteId == id);
+        Assert.False(bon.IsVoorlopig);
+        Assert.True(bon.HeeftExterneFactuur);
+
+        var dag = Assert.Single((await overzichtService.GetOverzichtAsync(DateTime.Today, DateTime.Today)).Dagen);
+        var na = Assert.Single(dag.Regels);
+        Assert.Equal(OntvangstSoort.Voorschot, na.Soort);
+        Assert.Contains(bon.BestelbonNummer, na.Bon);
+        Assert.True(na.HeeftExterneFactuur);
+        Assert.Equal(50m, dag.MetExterneFactuur);
+        Assert.Equal(50m, dag.Totaal);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -88,11 +88,45 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
     public bool GeenEntiteiten => !HeeftEntiteiten;
     public string GeselecteerdeVeldenTekst => $"{BeschikbareKolommen.Count(x => x.IsGeselecteerd)} van {BeschikbareKolommen.Count} velden geselecteerd";
     public string GeselecteerdeRelatiesTekst => $"{BeschikbareRelaties.Count(x => x.IsGeselecteerd)} relatie(s) geselecteerd";
-    public string GeselecteerdeEntiteitenTekst => BeschikbareEntiteiten.Count == 0
-        ? "Geen records beschikbaar voor deze dataset."
-        : BeschikbareEntiteiten.All(x => !x.IsGeselecteerd)
-            ? $"Alle {BeschikbareEntiteiten.Count} records worden geëxporteerd."
-            : $"{BeschikbareEntiteiten.Count(x => x.IsGeselecteerd)} van {BeschikbareEntiteiten.Count} records geselecteerd.";
+    public string GeselecteerdeEntiteitenTekst => SelectieTekst(BeschikbareEntiteiten, EntiteitZoekterm);
+
+    /// <summary>
+    /// Wens Veerle 10/12: de export volgt de zoekfilter. Zonder filter en zonder vinkjes = alles.
+    /// Met een filter tellen enkel de zichtbare records: aangevinkte zichtbare records, of anders alle zichtbare.
+    /// Vinkjes op records die weggefilterd zijn, gaan niet mee.
+    /// </summary>
+    public static string SelectieTekst(IReadOnlyCollection<ExportEntiteitOptie> alle, string? zoekterm)
+    {
+        if (alle.Count == 0) return "Geen records beschikbaar voor deze dataset.";
+        var zichtbaar = Filter(alle, zoekterm).ToList();
+        var gekozen = zichtbaar.Count(x => x.IsGeselecteerd);
+        if (string.IsNullOrWhiteSpace(zoekterm))
+            return gekozen == 0
+                ? $"Alle {alle.Count} records worden geëxporteerd."
+                : $"{gekozen} van {alle.Count} records geselecteerd.";
+        if (zichtbaar.Count == 0) return "Geen records voor deze zoekterm.";
+        return gekozen == 0
+            ? $"Alle {zichtbaar.Count} gevonden records worden geëxporteerd."
+            : $"{gekozen} van {zichtbaar.Count} gevonden records geselecteerd.";
+    }
+
+    /// <summary>De ids voor de export; een lege lijst betekent "alle records" (enkel zonder zoekfilter).</summary>
+    public static List<int> ExportIds(IEnumerable<ExportEntiteitOptie> alle, string? zoekterm)
+    {
+        var zichtbaar = Filter(alle, zoekterm).ToList();
+        var gekozen = zichtbaar.Where(x => x.IsGeselecteerd).Select(x => x.Id).ToList();
+        if (gekozen.Count > 0 || string.IsNullOrWhiteSpace(zoekterm)) return gekozen;
+        return zichtbaar.Select(x => x.Id).ToList();
+    }
+
+    public static IEnumerable<ExportEntiteitOptie> Filter(IEnumerable<ExportEntiteitOptie> alle, string? zoekterm)
+    {
+        if (string.IsNullOrWhiteSpace(zoekterm)) return alle;
+        var term = zoekterm.Trim();
+        return alle.Where(e =>
+            e.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            e.Beschrijving.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
 
     public int TotaalPaginas => Math.Max(1, (int)Math.Ceiling(GetGefilterdEntiteiten().Count() / (double)PaginaGrootte));
     public string PaginaInfo => $"Pagina {HuidigePagina} van {TotaalPaginas}";
@@ -159,10 +193,13 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
     [RelayCommand(CanExecute = nameof(CanEditSelection))]
     private void SelecteerAlleEntiteiten()
     {
-        foreach (var entiteit in BeschikbareEntiteiten)
+        // Enkel de records die de zoekfilter toont (wens Veerle 10/12).
+        foreach (var entiteit in GetGefilterdEntiteiten())
             entiteit.IsGeselecteerd = true;
 
-        StatusMessage = "Alle records zijn geselecteerd voor gerichte export.";
+        StatusMessage = string.IsNullOrWhiteSpace(EntiteitZoekterm)
+            ? "Alle records zijn geselecteerd voor gerichte export."
+            : "Alle gevonden records zijn geselecteerd voor gerichte export.";
         RaiseSelectionSummary();
     }
 
@@ -205,6 +242,13 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
             })
             .ToList();
 
+        var entiteitIds = ExportIds(BeschikbareEntiteiten, EntiteitZoekterm);
+        if (entiteitIds.Count == 0 && !string.IsNullOrWhiteSpace(EntiteitZoekterm))
+        {
+            _toast.Warning("Geen records voor deze zoekterm: er is niets te exporteren.");
+            return;
+        }
+
         try
         {
             IsBusy = true;
@@ -216,7 +260,7 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
             {
                 Dataset = SelectedDataset.Dataset,
                 PresetSleutel = SelectedPreset?.Sleutel,
-                EntiteitIds = BeschikbareEntiteiten.Where(x => x.IsGeselecteerd).Select(x => x.Id).ToList(),
+                EntiteitIds = entiteitIds,
                 KolomSleutels = kolomSleutels,
                 Relaties = relatieAanvragen
             }, ExportFolder);
@@ -278,6 +322,7 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
 
     partial void OnEntiteitZoektermChanged(string value)
     {
+        OnPropertyChanged(nameof(GeselecteerdeEntiteitenTekst));
         if (HuidigePagina != 1)
             HuidigePagina = 1;
         else
@@ -513,15 +558,7 @@ public partial class ExportCenterViewModel : AsyncViewModelBase, IAsyncInitializ
         return normalized;
     }
 
-    private IEnumerable<ExportEntiteitOptie> GetGefilterdEntiteiten()
-    {
-        if (string.IsNullOrWhiteSpace(EntiteitZoekterm))
-            return BeschikbareEntiteiten;
-
-        return BeschikbareEntiteiten.Where(e =>
-            e.Label.Contains(EntiteitZoekterm, StringComparison.OrdinalIgnoreCase) ||
-            e.Beschrijving.Contains(EntiteitZoekterm, StringComparison.OrdinalIgnoreCase));
-    }
+    private IEnumerable<ExportEntiteitOptie> GetGefilterdEntiteiten() => Filter(BeschikbareEntiteiten, EntiteitZoekterm);
 
     private void HerberekeningPaginering()
     {

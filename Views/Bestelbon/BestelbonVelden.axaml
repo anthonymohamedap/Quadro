@@ -22,7 +22,7 @@
             <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding AangenomenDoorInitialen, Mode=TwoWay}" IsEnabled="{Binding IsDraft}"/>
 
             <!-- Vinkje: factuur al gemaakt in het externe systeem. Altijd aan te passen (ook na betaling), wordt meteen
-                 bewaard; enkel voor een definitieve bon (met nummer). Toont zich in Overzicht betalingen. -->
+                 bewaard; ook op een voorlopige bon (voorschotfactuur). Toont zich in Overzicht betalingen. -->
             <TextBlock Grid.Row="4" Text="Factuur" VerticalAlignment="Center"/>
             <CheckBox Grid.Row="4" Grid.Column="1" Content="Factuur gemaakt in het externe systeem"
                       IsChecked="{Binding HeeftExterneFactuur, Mode=TwoWay}"

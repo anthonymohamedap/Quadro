@@ -153,6 +153,12 @@ static class Schermen
             await p.PlanOpDagCommand.ExecuteAsync(null);
             await Task.Delay(800);
         }),
+        // Wens Veerle 10/12: de laatste inlijsting inplannen → het dossier springt vanzelf naar stap 1 (bewerkbaar).
+        ["dossier-1-na-plannen"] = f => DossierAsync(f, 412, daarna: async vm =>
+        {
+            await PlanAllesAsync(vm);
+            if (vm.Stap1 is not null) vm.Stap1.SelectedRegel = vm.Stap1.Regels.FirstOrDefault();
+        }),
         ["dossier-1-lang"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 419, daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First(); return Task.CompletedTask; }); },
         ["dossier-1-terug-412"] = f => DossierAsync(f, 412, bekijk: QuadroApp.Service.Verkoop.VerkoopStap.Offerte,
             daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.FirstOrDefault(); return Task.CompletedTask; }),
@@ -256,6 +262,9 @@ static class Schermen
         ["klanten-gearchiveerd"] = f => KlantenAsync(f, gearchiveerd: true),
         ["lijsten-gearchiveerd"] = LijstenGearchiveerdAsync,
         ["lijsten-prijs"] = LijstenPrijsAsync,
+        ["lijsten-afdrukken"] = LijstenAfdrukkenAsync,
+        ["lijsten-pdf-overzicht"] = f => LijstenPdfAsync(f, QuadroApp.Service.LijstenAfdruk.Overzicht),
+        ["lijsten-pdf-inventaris"] = f => LijstenPdfAsync(f, QuadroApp.Service.LijstenAfdruk.Inventaris),
         ["lijstdialoog-prijs"] = async f => new LijstDialog(await TestGegevens.SeedLijstMetPrijsAsync(f)),
         ["bulklijsten-prijs"] = BulkLijstenPrijsAsync,
         ["excel-export-lijsten-prijs"] = ExcelExportLijstenPrijsAsync,
@@ -286,6 +295,7 @@ static class Schermen
         ["planning-pagina"] = (1440, 1300),
         ["planning-pagina-werkbon"] = (1440, 1300),
         ["dossier-2-gepland"] = (1440, 1500),
+        ["dossier-1-na-plannen"] = (1440, 1400),
         ["dossier-2-delen"] = (1440, 1500),
         ["bestelbon-voorbeeld"] = (860, 620),
         ["dossier-2-maand"] = (1440, 1300),
@@ -446,6 +456,17 @@ static class Schermen
         await vm.LoadAsync();
         vm.GeselecteerdeFasefilter = vm.Fasefilters.Single(optie => optie.Fase == fase);
         return new OffertesLijstView { DataContext = vm };
+    }
+
+    /// <summary>Plant elke inlijsting van de werkbon op een werkdag over enkele dagen (stap 2).</summary>
+    static async Task PlanAllesAsync(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm)
+    {
+        var p = vm.Planner!;
+        var dag = p.Dagen.First(d => d.KanPlannen && d.Datum > DateTime.Today.AddDays(4));
+        p.KiesDagCommand.Execute(dag);
+        foreach (var r in p.Regels) r.IsSelected = true;
+        await p.PlanOpDagCommand.ExecuteAsync(null);
+        await Task.Delay(800);
     }
 
     static async Task BevestigMetWerkbonAsync(QuadroApp.ViewModels.Verkoop.VerkoopDossierViewModel vm)
@@ -724,6 +745,41 @@ static class Schermen
         for (var i = 0; i < 50 && vm.PagedLijsten.Count == 0; i++) await Task.Delay(50);
         vm.GeselecteerdeLijst = vm.PagedLijsten.FirstOrDefault();
         return new LijstenView { DataContext = vm };
+    }
+
+    /// <summary>Klantgesprek 10/12/2026: lijsten van één leverancier afdrukken (overzicht of inventaris).</summary>
+    static async Task SeedLijstenVoorAfdrukAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var eur = new Leverancier { Naam = "EUR" };
+        var cam = new Leverancier { Naam = "CAM" };
+        db.TypeLijsten.AddRange(
+            new TypeLijst { Artikelnummer = "426/3H", Levcode = "426", Leverancier = eur, BreedteCm = 1.4m, Soort = "HOU", PrijsPerMeter = 8.40m, VoorraadMeter = 11.1m, MinimumVoorraad = 5m, Opmerking = "WORTELHOUT BRUIN" },
+            new TypeLijst { Artikelnummer = "369/2L", Levcode = "369", Leverancier = eur, BreedteCm = 3.8m, Soort = "HOU", PrijsPerMeter = 0m, VoorraadMeter = 0.1m, Opmerking = "rood met goud" },
+            new TypeLijst { Artikelnummer = "512/7A", Levcode = "512", Leverancier = eur, BreedteCm = 2.5m, Soort = "ALU", PrijsPerMeter = 6.95m, VoorraadMeter = 24m, MinimumVoorraad = 10m, Opmerking = "zilver mat" },
+            new TypeLijst { Artikelnummer = "KI-01-0270", Levcode = "KI-01-0270", Leverancier = cam, BreedteCm = 2m, Soort = "HOU", PrijsPerMeter = 7.10m, VoorraadMeter = 3.4m, Opmerking = "LICHTBRUIN MET GOUD AFHELLEND" });
+        await db.SaveChangesAsync();
+    }
+
+    static async Task<Control> LijstenAfdrukkenAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await SeedLijstenVoorAfdrukAsync(f);
+        var vm = MaakLijstenVm(f);
+        await vm.InitializeAsync();
+        vm.Zoekterm = "EUR";
+        return new LijstenView { DataContext = vm };
+    }
+
+    static async Task<Control> LijstenPdfAsync(IDbContextFactory<AppDbContext> f, QuadroApp.Service.LijstenAfdruk soort)
+    {
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+        await SeedLijstenVoorAfdrukAsync(f);
+        var vm = MaakLijstenVm(f);
+        await vm.InitializeAsync();
+        vm.Zoekterm = "EUR";
+        var pad = new QuadroApp.Service.PdfLijstenExporter().Export(vm.FilteredLijsten.ToList(), soort,
+            LijstenViewModel.AfdrukFilterTekst(vm.Zoekterm, false), Path.Combine(Path.GetTempPath(), "quadro-lijsten-pdf"));
+        return new TextBlock { Text = Path.GetFullPath(pad) };
     }
 
     static LijstenViewModel MaakLijstenVm(IDbContextFactory<AppDbContext> f) =>
