@@ -112,7 +112,7 @@
                                     <Button Command="{Binding SelecteerAlleEntiteitenCommand}" Classes="GhostBtn" Margin="0,0,8,0">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <PathIcon Data="{StaticResource IconCheckAll}" Width="16" Height="16"/>
-                                            <TextBlock Text="Alle records" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Alle gevonden records" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Command="{Binding WisEntiteitenCommand}" Classes="GhostBtn">
