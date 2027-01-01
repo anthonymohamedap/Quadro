@@ -19,6 +19,7 @@ public sealed partial class CentralExcelExportService
             "Lijsten",
             "lijsten-export",
             async db => (await db.TypeLijsten.AsNoTracking()
+                .Where(x => !x.IsGearchiveerd)
                 .Include(x => x.Leverancier)
                 .OrderBy(x => x.Artikelnummer)
                 .ToListAsync()).Cast<object>().ToList(),

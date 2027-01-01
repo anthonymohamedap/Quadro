@@ -701,7 +701,7 @@ public partial class App : Application
 
         _logger.LogInformation("[DB] Klanten={K}, TypeLijsten={L}, Offertes={O}",
             await db.Klanten.CountAsync(),
-            await db.TypeLijsten.CountAsync(),
+            await db.TypeLijsten.CountAsync(t => !t.IsGearchiveerd),
             await db.Offertes.CountAsync());
     }
 

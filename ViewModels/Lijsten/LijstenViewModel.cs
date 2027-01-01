@@ -254,6 +254,7 @@ public partial class LijstenViewModel : ObservableObject, IAsyncInitializable
             var lijstenData = ToonGearchiveerd
                 ? await ArchiefBeheer.GearchiveerdeLijstenAsync()
                 : await db.TypeLijsten
+                    .Where(t => !t.IsGearchiveerd)
                     .Include(t => t.Leverancier)
                     .AsNoTracking()
                     .OrderBy(t => t.Artikelnummer)

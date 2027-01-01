@@ -1092,12 +1092,26 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
 
     public async Task InitializeAsync() => await LoadCatalogAsync();
 
+    /// <summary>Regels van de offerte die geladen wordt, om haar gewiste lijsten en kaders mee te laden.</summary>
+    private System.Collections.Generic.List<OfferteRegel> _opgeslagenRegels = new();
+
+    private static (System.Collections.Generic.List<int> Lijsten, System.Collections.Generic.List<int> Kaders) LijstEnKaderIds(
+        System.Collections.Generic.IEnumerable<OfferteRegel> regels)
+    {
+        var alle = regels.ToList();
+        return (alle.SelectMany(r => new[] { r.TypeLijstId, r.InlegTypeLijstId }).OfType<int>().Distinct().ToList(),
+                alle.Select(r => r.KantKlaarKaderId).OfType<int>().Distinct().ToList());
+    }
+
     // ── Catalog ──
     public async Task LoadCatalogAsync()
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
 
+        // Gewiste lijsten en standaardkaders staan enkel in de keuzelijsten als deze offerte ze al gebruikt.
+        var (lijstIds, kaderIds) = LijstEnKaderIds(Regelbeheer.Regels.Concat(_opgeslagenRegels));
         var lijsten = await db.TypeLijsten.AsNoTracking()
+            .Where(t => !t.IsGearchiveerd || lijstIds.Contains(t.Id))
             .OrderBy(t => t.Artikelnummer)
             .ToListAsync();
 
@@ -1112,6 +1126,7 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
 
         // US-58: standaardkaders. US-80: gesorteerd op naam én omschrijving (8× "C2"), met zoekfilter.
         var kantKlaarKaders = await db.KantKlaarKaders.AsNoTracking()
+            .Where(k => !k.IsGearchiveerd || kaderIds.Contains(k.Id))
             .OrderBy(k => k.Naam).ThenBy(k => k.Beschrijving)
             .ToListAsync();
 
@@ -1199,6 +1214,8 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
             // "if (Regelbeheer.SelectedRegel is null) return;" so they cannot wipe FK IDs
             // — but only when SelectedRegel is already null before the catalog reload.
             Regelbeheer.SelectedRegel = null;
+            await using (var lees = await _dbFactory.CreateDbContextAsync())
+                _opgeslagenRegels = await lees.OfferteRegels.AsNoTracking().Where(r => r.OfferteId == offerteId).ToListAsync();
 
             if (reloadCatalog)
                 await LoadCatalogAsync();
