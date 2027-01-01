@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using QuadroApp.Data;
 using QuadroApp.Model.DB;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace QuadroApp.Validation;
@@ -143,5 +145,22 @@ public sealed class AfwerkingsOptieValidator : ICrudValidator<AfwerkingsOptie>
         if (current == '9') return 'A';
         if (current >= 'A' && current <= 'J') return (char)(current + 1);
         return null; // na K: geen volgende
+    }
+
+    /// <summary>
+    /// Volgnummer voor een nieuwe optie: het nummer na het laatste, of het eerste gat als K al bezet is.
+    /// Null als alle 20 nummers in gebruik zijn.
+    /// </summary>
+    public static char? VrijVolgnummer(IReadOnlyCollection<char> gebruikt)
+    {
+        var geldig = gebruikt.Select(char.ToUpperInvariant).Where(IsValidVolgnummer).ToHashSet();
+        if (geldig.Count == 0) return '1';
+
+        if (NextVolgnummer(geldig.MaxBy(VolgnummerOrder)) is { } volgende) return volgende;
+
+        for (char? c = '1'; c is not null; c = NextVolgnummer(c.Value))
+            if (!geldig.Contains(c.Value)) return c;
+
+        return null;
     }
 }

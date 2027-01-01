@@ -101,22 +101,14 @@ namespace QuadroApp.Service
         {
             await using var db = await _dbFactory.CreateDbContextAsync();
 
-            var maxChar = await db.AfwerkingsOpties
-    .Where(o => o.AfwerkingsGroepId == groepId)
-    .Select(o => (char?)o.Volgnummer)
-    .ToListAsync();
+            var gebruikt = await db.AfwerkingsOpties
+                .Where(o => o.AfwerkingsGroepId == groepId)
+                .Select(o => o.Volgnummer)
+                .ToListAsync();
 
-            char next = '1';
-
-            if (maxChar.Count > 0)
-            {
-                var last = maxChar
-                    .OrderBy(c => AfwerkingsOptieValidator.VolgnummerOrder(c ?? '?'))
-                    .LastOrDefault();
-
-                var n = AfwerkingsOptieValidator.NextVolgnummer(last ?? '0');
-                next = n ?? 'K'; // of: throw / blokkeren als je na K niet verder wil
-            }
+            var next = AfwerkingsOptieValidator.VrijVolgnummer(gebruikt)
+                ?? throw new InvalidOperationException(
+                    "Alle volgnummers (1-9 en A-K) van deze groep zijn in gebruik. Verwijder eerst een optie.");
 
             var nieuw = new AfwerkingsOptie
             {

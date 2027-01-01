@@ -104,7 +104,11 @@ namespace QuadroApp.Data
                 entity.Property(x => x.WinstMarge).HasPrecision(6, 3);
                 entity.Property(x => x.AfvalPercentage).HasPrecision(5, 2);
                 entity.Property(x => x.VasteKost).HasPrecision(10, 2);
-                entity.HasIndex(x => new { x.AfwerkingsGroepId, x.Volgnummer, x.Kleur }).IsUnique();
+                // Enkel zichtbare opties tellen mee: een verwijderde (gearchiveerde) optie blijft bestaan
+                // voor oude offertes, maar mag haar volgnummer niet bezet houden. NOT werkt op beide databases.
+                entity.HasIndex(x => new { x.AfwerkingsGroepId, x.Volgnummer, x.Kleur })
+                      .IsUnique()
+                      .HasFilter("NOT \"IsGearchiveerd\"");
                 entity.HasOne(x => x.AfwerkingsGroep)
                       .WithMany(g => g.Opties)
                       .HasForeignKey(x => x.AfwerkingsGroepId)
