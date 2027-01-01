@@ -28,6 +28,7 @@ public sealed class AfwerkingsOptieImportCommitter : IImportCommitter<Afwerkings
         var bestaande = await db.AfwerkingsOpties
             .AsTracking()
             .Include(o => o.AfwerkingsGroep)
+            .Where(o => !o.IsGearchiveerd)
             .ToListAsync(ct);
 
 

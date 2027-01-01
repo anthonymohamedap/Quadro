@@ -37,7 +37,7 @@ public sealed partial class CentralExcelExportService
                     .ToDictionaryAsync(x => x.LeverancierId, x => x.Aantal);
 
                 var afwerkingenPerLeverancier = await db.AfwerkingsOpties.AsNoTracking()
-                    .Where(x => x.LeverancierId.HasValue)
+                    .Where(x => x.LeverancierId.HasValue && !x.IsGearchiveerd)
                     .GroupBy(x => x.LeverancierId!.Value)
                     .Select(g => new { LeverancierId = g.Key, Aantal = g.Count() })
                     .ToDictionaryAsync(x => x.LeverancierId, x => x.Aantal);
@@ -120,7 +120,7 @@ public sealed partial class CentralExcelExportService
                     async (db, ids) => (await db.AfwerkingsOpties.AsNoTracking()
                         .Include(x => x.AfwerkingsGroep)
                         .Include(x => x.Leverancier)
-                        .Where(x => x.LeverancierId.HasValue && ids.Contains(x.LeverancierId.Value))
+                        .Where(x => x.LeverancierId.HasValue && ids.Contains(x.LeverancierId.Value) && !x.IsGearchiveerd)
                         .OrderBy(x => x.Leverancier!.Naam)
                         .ThenBy(x => x.AfwerkingsGroep.Naam)
                         .ThenBy(x => x.Volgnummer)

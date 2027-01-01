@@ -73,7 +73,8 @@ namespace QuadroApp.Service
                     .AsNoTracking()
                     .FirstOrDefaultAsync(a =>
                         a.AfwerkingsGroepId == groepId &&
-                        a.Volgnummer == v);
+                        a.Volgnummer == v &&
+                        !a.IsGearchiveerd);
             }
 
             o.Glas = await Find(gId, volg[0]);
