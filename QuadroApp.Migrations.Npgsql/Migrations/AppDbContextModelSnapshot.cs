@@ -98,7 +98,8 @@ namespace QuadroApp.Migrations.Npgsql.Migrations
                     b.HasIndex("LeverancierId");
 
                     b.HasIndex("AfwerkingsGroepId", "Volgnummer", "Kleur")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("NOT \"IsGearchiveerd\"");
 
                     b.ToTable("AfwerkingsOpties");
                 });

@@ -48,8 +48,8 @@ namespace QuadroApp.Service
                 .AsNoTracking()
                 .Include(o => o.Leverancier)
                 .Include(o => o.AfwerkingsGroep)
-                .Include(o => o.Varianten)
-                .AsQueryable();
+                .Include(o => o.Varianten.Where(v => !v.IsGearchiveerd))
+                .Where(o => !o.IsGearchiveerd);
 
             if (groepId.HasValue)
                 q = q.Where(o => o.AfwerkingsGroepId == groepId.Value);
@@ -64,7 +64,7 @@ namespace QuadroApp.Service
         public async Task SaveOptieAsync(AfwerkingsOptie optie)
         {
             await using var db = await _dbFactory.CreateDbContextAsync();
-            var bestaand = await db.AfwerkingsOpties.FirstOrDefaultAsync(x => x.Id == optie.Id);
+            var bestaand = await db.AfwerkingsOpties.FirstOrDefaultAsync(x => x.Id == optie.Id && !x.IsGearchiveerd);
             if (bestaand is null)
                 throw new System.InvalidOperationException("Afwerkingsoptie niet gevonden.");
 
@@ -82,7 +82,8 @@ namespace QuadroApp.Service
             var familieleden = await db.AfwerkingsOpties
                 .Where(x => x.AfwerkingsGroepId == bestaand.AfwerkingsGroepId
                     && x.Volgnummer == bestaand.Volgnummer
-                    && x.Id != bestaand.Id)
+                    && x.Id != bestaand.Id
+                    && !x.IsGearchiveerd)
                 .ToListAsync();
 
             foreach (var familielid in familieleden)
@@ -101,22 +102,14 @@ namespace QuadroApp.Service
         {
             await using var db = await _dbFactory.CreateDbContextAsync();
 
-            var maxChar = await db.AfwerkingsOpties
-    .Where(o => o.AfwerkingsGroepId == groepId)
-    .Select(o => (char?)o.Volgnummer)
-    .ToListAsync();
+            var gebruikt = await db.AfwerkingsOpties
+                .Where(o => o.AfwerkingsGroepId == groepId && !o.IsGearchiveerd)
+                .Select(o => o.Volgnummer)
+                .ToListAsync();
 
-            char next = '1';
-
-            if (maxChar.Count > 0)
-            {
-                var last = maxChar
-                    .OrderBy(c => AfwerkingsOptieValidator.VolgnummerOrder(c ?? '?'))
-                    .LastOrDefault();
-
-                var n = AfwerkingsOptieValidator.NextVolgnummer(last ?? '0');
-                next = n ?? 'K'; // of: throw / blokkeren als je na K niet verder wil
-            }
+            var next = AfwerkingsOptieValidator.VrijVolgnummer(gebruikt)
+                ?? throw new InvalidOperationException(
+                    "Alle volgnummers (1-9 en A-K) van deze groep zijn in gebruik. Verwijder eerst een optie.");
 
             var nieuw = new AfwerkingsOptie
             {
@@ -182,7 +175,7 @@ namespace QuadroApp.Service
             await using var db = await _dbFactory.CreateDbContextAsync();
             return await db.AfwerkingsVarianten
                 .AsNoTracking()
-                .Where(v => v.AfwerkingsOptieId == optieId)
+                .Where(v => v.AfwerkingsOptieId == optieId && !v.IsGearchiveerd)
                 .OrderByDescending(v => v.IsStandaard)
                 .ThenBy(v => v.Beschrijving)
                 .ToListAsync();

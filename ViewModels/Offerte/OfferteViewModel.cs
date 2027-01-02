@@ -603,7 +603,8 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
         var desired = optie is null
             ? new System.Collections.Generic.List<AfwerkingsVariant>()
             : optie.Varianten
-                   .Where(v => v.IsActief && !v.IsGearchiveerd)
+                   // Bij een gewiste optie zijn ook de varianten gewist: die blijven hier kiesbaar.
+                   .Where(v => v.IsActief && (!v.IsGearchiveerd || optie.IsGearchiveerd))
                    .OrderByDescending(v => v.IsStandaard)
                    .ThenBy(v => v.Beschrijving)
                    .ToList();
@@ -785,14 +786,19 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
         _applyingNaamFilter = true;
         try
         {
+            var current = Regelbeheer.SelectedRegel is null ? null : getSelected();
+
+            // Bestaat dezelfde naam ook als gewiste optie, dan krijgt de zichtbare voorrang,
+            // tenzij deze regel de gewiste al gebruikt.
+            var metNaam = naam is null ? [] : source.Where(x => x.Naam == naam).ToList();
+            var voorkeur = metNaam.Where(x => !x.IsGearchiveerd || ReferenceEquals(x, current)).ToList();
+
             target.Clear();
-            if (naam is not null)
-                foreach (var o in source.Where(x => x.Naam == naam))
-                    target.Add(o);
+            foreach (var o in voorkeur.Count > 0 ? voorkeur : metNaam)
+                target.Add(o);
 
             if (Regelbeheer.SelectedRegel is null) return;
 
-            var current = getSelected();
             if (target.Count == 1)
                 setSelected(target[0]);
             else if (current is not null && !target.Contains(current))
@@ -1092,12 +1098,26 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
 
     public async Task InitializeAsync() => await LoadCatalogAsync();
 
+    /// <summary>Regels van de offerte die geladen wordt, om haar gewiste lijsten en kaders mee te laden.</summary>
+    private System.Collections.Generic.List<OfferteRegel> _opgeslagenRegels = new();
+
+    private static (System.Collections.Generic.List<int> Lijsten, System.Collections.Generic.List<int> Kaders) LijstEnKaderIds(
+        System.Collections.Generic.IEnumerable<OfferteRegel> regels)
+    {
+        var alle = regels.ToList();
+        return (alle.SelectMany(r => new[] { r.TypeLijstId, r.InlegTypeLijstId }).OfType<int>().Distinct().ToList(),
+                alle.Select(r => r.KantKlaarKaderId).OfType<int>().Distinct().ToList());
+    }
+
     // ── Catalog ──
     public async Task LoadCatalogAsync()
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
 
+        // Gewiste lijsten en standaardkaders staan enkel in de keuzelijsten als deze offerte ze al gebruikt.
+        var (lijstIds, kaderIds) = LijstEnKaderIds(Regelbeheer.Regels.Concat(_opgeslagenRegels));
         var lijsten = await db.TypeLijsten.AsNoTracking()
+            .Where(t => !t.IsGearchiveerd || lijstIds.Contains(t.Id))
             .OrderBy(t => t.Artikelnummer)
             .ToListAsync();
 
@@ -1112,6 +1132,7 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
 
         // US-58: standaardkaders. US-80: gesorteerd op naam én omschrijving (8× "C2"), met zoekfilter.
         var kantKlaarKaders = await db.KantKlaarKaders.AsNoTracking()
+            .Where(k => !k.IsGearchiveerd || kaderIds.Contains(k.Id))
             .OrderBy(k => k.Naam).ThenBy(k => k.Beschrijving)
             .ToListAsync();
 
@@ -1124,12 +1145,14 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
             .OrderBy(k => k.Achternaam).ThenBy(k => k.Voornaam)
             .ToListAsync();
 
-        Regelbeheer.GlasOpties   = await LoadOptiesAsync(db, 'G');
-        Regelbeheer.Passe1Opties = await LoadOptiesAsync(db, 'P');
-        Regelbeheer.Passe2Opties = await LoadOptiesAsync(db, 'P');
-        Regelbeheer.DiepteOpties = await LoadOptiesAsync(db, 'D');
-        Regelbeheer.OpkleefOpties = await LoadOptiesAsync(db, 'O');
-        Regelbeheer.RugOpties    = await LoadOptiesAsync(db, 'R');
+        // Gewiste afwerkingen staan enkel in de keuzelijsten als deze offerte ze al gebruikt.
+        var gebruikt = OptieIds(Regelbeheer.Regels).Union(_optieIdsVanOfferte).ToList();
+        Regelbeheer.GlasOpties   = await LoadOptiesAsync(db, 'G', gebruikt);
+        Regelbeheer.Passe1Opties = await LoadOptiesAsync(db, 'P', gebruikt);
+        Regelbeheer.Passe2Opties = await LoadOptiesAsync(db, 'P', gebruikt);
+        Regelbeheer.DiepteOpties = await LoadOptiesAsync(db, 'D', gebruikt);
+        Regelbeheer.OpkleefOpties = await LoadOptiesAsync(db, 'O', gebruikt);
+        Regelbeheer.RugOpties    = await LoadOptiesAsync(db, 'R', gebruikt);
 
         KlantSelectie.SetKlanten(klanten, Offerte?.KlantId);
 
@@ -1137,7 +1160,8 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
         RelinkSelectionsAfterCatalog();
     }
 
-    private static async Task<ObservableCollection<AfwerkingsOptie>> LoadOptiesAsync(AppDbContext db, char code)
+    private static async Task<ObservableCollection<AfwerkingsOptie>> LoadOptiesAsync(
+        AppDbContext db, char code, System.Collections.Generic.List<int> gebruikt)
     {
         var groepId = await db.AfwerkingsGroepen
             .Where(g => g.Code == code)
@@ -1146,12 +1170,19 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
 
         var list = await db.AfwerkingsOpties.AsNoTracking()
             .Include(a => a.Varianten)
-            .Where(a => a.AfwerkingsGroepId == groepId)
+            .Where(a => a.AfwerkingsGroepId == groepId && (!a.IsGearchiveerd || gebruikt.Contains(a.Id)))
             .OrderBy(a => a.Volgnummer).ThenBy(a => a.Kleur).ThenBy(a => a.Naam)
             .ToListAsync();
 
         return new ObservableCollection<AfwerkingsOptie>(list);
     }
+
+    /// <summary>Afwerkingen op de offerte die geladen wordt, ook als ze intussen gewist zijn.</summary>
+    private System.Collections.Generic.List<int> _optieIdsVanOfferte = new();
+
+    private static System.Collections.Generic.List<int> OptieIds(System.Collections.Generic.IEnumerable<OfferteRegel> regels) =>
+        regels.SelectMany(r => new[] { r.GlasId, r.PassePartout1Id, r.PassePartout2Id, r.DiepteKernId, r.OpklevenId, r.RugId })
+              .OfType<int>().Distinct().ToList();
 
     private void RelinkSelectionsAfterCatalog()
     {
@@ -1199,9 +1230,16 @@ public partial class OfferteViewModel : AsyncViewModelBase, IAsyncInitializable
             // "if (Regelbeheer.SelectedRegel is null) return;" so they cannot wipe FK IDs
             // — but only when SelectedRegel is already null before the catalog reload.
             Regelbeheer.SelectedRegel = null;
+            await using (var lees = await _dbFactory.CreateDbContextAsync())
+                _opgeslagenRegels = await lees.OfferteRegels.AsNoTracking().Where(r => r.OfferteId == offerteId).ToListAsync();
 
             if (reloadCatalog)
+            {
+                await using (var db = await _dbFactory.CreateDbContextAsync())
+                    _optieIdsVanOfferte = OptieIds(await db.OfferteRegels.AsNoTracking()
+                        .Where(r => r.OfferteId == offerteId).ToListAsync());
                 await LoadCatalogAsync();
+            }
 
             // ── Laad data op background thread om UI responsive te houden ──
             var (offerte, regels, klantId) = await Task.Run(async () =>

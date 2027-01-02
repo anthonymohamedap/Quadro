@@ -20,7 +20,7 @@ internal static class TypeLijstImportWijzigingen
     {
         var lijsten = volgWijzigingen ? db.TypeLijsten.AsTracking() : db.TypeLijsten.AsNoTracking();
         return lijsten.Include(lijst => lijst.Leverancier)
-            .Where(lijst => !string.IsNullOrWhiteSpace(lijst.Artikelnummer))
+            .Where(lijst => !lijst.IsGearchiveerd && !string.IsNullOrWhiteSpace(lijst.Artikelnummer))
             .ToDictionaryAsync(lijst => lijst.Artikelnummer.Trim(), StringComparer.OrdinalIgnoreCase, ct);
     }
 

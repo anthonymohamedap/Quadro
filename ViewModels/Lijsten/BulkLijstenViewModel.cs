@@ -124,6 +124,7 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
 
             await using var db = await _dbFactory.CreateDbContextAsync();
             _allLijsten = await db.TypeLijsten
+                .Where(x => !x.IsGearchiveerd)
                 .Include(x => x.Leverancier)
                 .AsNoTracking()
                 .OrderBy(x => x.Artikelnummer)
@@ -255,7 +256,7 @@ public partial class BulkLijstenViewModel : ObservableObject, IAsyncInitializabl
         await using var db = await _dbFactory.CreateDbContextAsync();
         var lijsten = await db.TypeLijsten
             .Include(x => x.Leverancier)
-            .Where(x => ids.Contains(x.Id))
+            .Where(x => ids.Contains(x.Id) && !x.IsGearchiveerd)
             .ToListAsync();
 
         foreach (var lijst in lijsten)

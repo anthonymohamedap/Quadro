@@ -156,7 +156,7 @@ public partial class LeveranciersViewModel : AsyncViewModelBase, IAsyncInitializ
 
         _allLijstenVanLeverancier = await db.TypeLijsten
             .AsNoTracking()
-            .Where(x => x.LeverancierId == leverancier.Id)
+            .Where(x => x.LeverancierId == leverancier.Id && !x.IsGearchiveerd)
             .OrderBy(x => x.Artikelnummer)
             .ToListAsync();
 
