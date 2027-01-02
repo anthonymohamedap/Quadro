@@ -77,6 +77,16 @@ static class Schermen
         ["dossier-4-klaar"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 421); },
         ["dossier-5-nog-te-betalen"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 423); },
         ["dossier-1-inlijsting"] = f => DossierAsync(f, 419, daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First(); return Task.CompletedTask; }),
+        ["dossier-1-gewiste-afwerking"] = async f =>
+        {
+            await TestGegevens.SeedGewisteAfwerkingAsync(f);
+            return await DossierAsync(f, 419, daarna: async vm =>
+            {
+                vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First();
+                await vm.Stap1.SaveCoreAsync(reloadAfterSave: true);
+                vm.Stap1.SelectedRegel = vm.Stap1.Regels.First();
+            });
+        },
         ["dossier-2-lang"] = f => DossierAsync(f, 412),
         ["dossier-2-delen"] = f => DossierAsync(f, 412, daarna: async vm =>
         {
@@ -296,6 +306,7 @@ static class Schermen
     {
         ["home-klein"] = (1024, 768),
         ["dossier-1-lang"] = (1440, 2000),
+        ["dossier-1-gewiste-afwerking"] = (1440, 2000),
         ["dossier-3-productie"] = (1440, 1100),
         ["dossier-4-klaar-bon"] = (1440, 1100),
         ["dossier-4-afrekenen"] = (1440, 1200),
@@ -890,6 +901,25 @@ static partial class TestGegevens
         regel.KantKlaarKader = null;
         regel.KantKlaarKaderId = null;
         regel.TypeLijst = new TypeLijst { Artikelnummer = "DEMO-01", Levcode = "DEMO-01", Soort = "HOU", BreedteCm = 2m, PrijsPerMeter = 10m, WinstFactor = 2m, IsGearchiveerd = true };
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Offerte 419 met een diepte kern (€ 20 excl.) die nadien gewist is.</summary>
+    public static async Task SeedGewisteAfwerkingAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var regel = await db.OfferteRegels.Include(r => r.Offerte).SingleAsync(r => r.Offerte!.OfferteNummer == 419);
+        regel.KantKlaarKader = null;
+        regel.KantKlaarKaderId = null;
+        regel.TypeLijst = new TypeLijst { Artikelnummer = "DEMO-01", Levcode = "DEMO-01", Soort = "HOU", BreedteCm = 2m, PrijsPerMeter = 10m, WinstFactor = 2m };
+        var variant = new AfwerkingsVariant { Beschrijving = "Zwart", IsStandaard = true, IsActief = true, IsGearchiveerd = true };
+        regel.DiepteKern = new AfwerkingsOptie
+        {
+            AfwerkingsGroep = await db.AfwerkingsGroepen.SingleAsync(g => g.Code == 'D'),
+            Naam = "Diepte kern 10 mm", Volgnummer = '1', VasteKost = 20m, IsGearchiveerd = true, Varianten = { variant }
+        };
+        await db.SaveChangesAsync();
+        regel.DiepteKernVariant = variant;
         await db.SaveChangesAsync();
     }
 

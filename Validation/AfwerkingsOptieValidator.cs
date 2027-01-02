@@ -106,6 +106,7 @@ public sealed class AfwerkingsOptieValidator : ICrudValidator<AfwerkingsOptie>
             a.AfwerkingsGroepId == o.AfwerkingsGroepId &&
             a.Volgnummer == volg &&
             a.Kleur == kleur &&
+            !a.IsGearchiveerd &&
             (!isUpdate || a.Id != o.Id));
 
         if (exists)
