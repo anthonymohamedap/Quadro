@@ -18,6 +18,7 @@ public sealed partial class CentralExcelExportService
             "Afwerkingen",
             "afwerkingen-export",
             async db => (await db.AfwerkingsOpties.AsNoTracking()
+                .Where(x => !x.IsGearchiveerd)
                 .Include(x => x.AfwerkingsGroep)
                 .Include(x => x.Leverancier)
                 .OrderBy(x => x.AfwerkingsGroep.Code)
