@@ -262,4 +262,41 @@ public class StockServiceTests
         var lijn = await db.Set<LeverancierBestelLijn>().SingleAsync(l => l.TypeLijstId == lijstId);
         Assert.Equal(werkBonId, lijn.WerkBonId);
     }
+
+    // ── Gewiste (gearchiveerde) lijst ───────────────────────────────────────────
+
+    [Fact]
+    public async Task Gewiste_lijst_kan_niet_besteld_of_ontvangen_worden_maar_reservering_komt_vrij()
+    {
+        await using var scope = await DbFactoryBuilder.CreateSqliteAsync();
+        var factory = scope.Factory;
+        var (werkBonId, taakId, lijstId) = await SeedAsync(factory, voorraadMeter: 15m, benodigdeMeter: 10m);
+        var sut = CreateSut(factory, out _);
+        await sut.CreateSupplierOrderAsync(lijstId, aantalMeter: 50m, bestelDatum: DateTime.Today);
+        await sut.ReserveStockForWerkBonAsync(werkBonId);
+
+        int lijnId;
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            (await db.TypeLijsten.SingleAsync(l => l.Id == lijstId)).IsGearchiveerd = true;
+            await db.SaveChangesAsync();
+            lijnId = await db.Set<LeverancierBestelLijn>().Select(l => l.Id).SingleAsync();
+        }
+
+        var ontvangst = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.ReceiveSupplierOrderLineAsync(lijnId));
+        Assert.Contains("gearchiveerd", ontvangst.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.CreateSupplierOrderAsync(lijstId, 5m, DateTime.Today));
+
+        await sut.ReleaseReservationsForWerkBonAsync(werkBonId);
+        Assert.Equal(0m, (await GetLijstAsync(factory, lijstId)).GereserveerdeVoorraadMeter);
+
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            (await db.TypeLijsten.SingleAsync(l => l.Id == lijstId)).VoorraadMeter = 0m;
+            await db.SaveChangesAsync();
+        }
+        var bestelling = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sut.PlaceSupplierOrderForWerkTaakAsync(taakId, DateTime.Today));
+        Assert.Contains("gewist", bestelling.Message);
+    }
 }

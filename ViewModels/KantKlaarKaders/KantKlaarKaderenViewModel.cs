@@ -78,6 +78,7 @@ public partial class KantKlaarKaderenViewModel : ObservableObject, IAsyncInitial
 
             var data = await db.KantKlaarKaders
                 .AsNoTracking()
+                .Where(k => !k.IsGearchiveerd)
                 .OrderBy(k => k.Naam)
                 .ToListAsync();
 

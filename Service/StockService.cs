@@ -212,6 +212,10 @@ namespace QuadroApp.Service
                     return;
                 }
 
+                if (typeLijst.IsGearchiveerd)
+                    throw new InvalidOperationException(
+                        $"Lijst '{typeLijst.Artikelnummer}' is gewist en kan niet besteld worden. Zet de lijst eerst terug bij de gearchiveerde lijsten.");
+
                 if (typeLijst.Leverancier is null)
                     throw new InvalidOperationException(
                         $"Geen leverancier gekoppeld aan lijst '{typeLijst.Artikelnummer}'. Koppel eerst een leverancier voordat je bestelt.");
@@ -284,7 +288,7 @@ namespace QuadroApp.Service
 
                 var typeLijst = await db.TypeLijsten
                     .Include(x => x.Leverancier)
-                    .FirstOrDefaultAsync(x => x.Id == typeLijstId);
+                    .FirstOrDefaultAsync(x => x.Id == typeLijstId && !x.IsGearchiveerd);
 
                 if (typeLijst is null)
                     throw new InvalidOperationException("TypeLijst niet gevonden.");
@@ -360,9 +364,9 @@ namespace QuadroApp.Service
                 if (ontvangst <= 0m)
                     throw new ValidationException("Ontvangsthoeveelheid moet groter zijn dan 0.");
 
-                // Guard: TypeLijst kan gearchiveerd zijn (soft delete + query filter).
+                // Guard: TypeLijst kan gearchiveerd zijn (soft delete).
                 // Ontvangst boeken op een gearchiveerde lijst is niet mogelijk.
-                if (lijn.TypeLijst is null)
+                if (lijn.TypeLijst.IsGearchiveerd)
                     throw new InvalidOperationException(
                         $"De gekoppelde lijst voor bestellijn {lijn.Id} is gearchiveerd. " +
                         "Voorraadbeheer is niet meer mogelijk voor deze lijn.");

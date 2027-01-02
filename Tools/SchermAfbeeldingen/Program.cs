@@ -169,6 +169,16 @@ static class Schermen
             await PlanAllesAsync(vm);
             if (vm.Stap1 is not null) vm.Stap1.SelectedRegel = vm.Stap1.Regels.FirstOrDefault();
         }),
+        ["dossier-1-gewiste-lijst"] = async f =>
+        {
+            await TestGegevens.SeedGewisteLijstAsync(f);
+            return await DossierAsync(f, 419, daarna: async vm =>
+            {
+                vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First();
+                await vm.Stap1.SaveCoreAsync(reloadAfterSave: true);
+                vm.Stap1.SelectedRegel = vm.Stap1.Regels.First();
+            });
+        },
         ["dossier-1-lang"] = async f => { await TestGegevens.SeedVandaagAsync(f); return await DossierAsync(f, 419, daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.First(); return Task.CompletedTask; }); },
         ["dossier-1-terug-412"] = f => DossierAsync(f, 412, bekijk: QuadroApp.Service.Verkoop.VerkoopStap.Offerte,
             daarna: vm => { vm.Stap1!.SelectedRegel = vm.Stap1.Regels.FirstOrDefault(); return Task.CompletedTask; }),
@@ -307,6 +317,7 @@ static class Schermen
         ["planning-pagina-werkbon"] = (1440, 1300),
         ["dossier-2-gepland"] = (1440, 1500),
         ["dossier-1-na-plannen"] = (1440, 1400),
+        ["dossier-1-gewiste-lijst"] = (1440, 1400),
         ["dossier-2-delen"] = (1440, 1500),
         ["bestelbon-voorbeeld"] = (860, 620),
         ["dossier-2-maand"] = (1440, 1300),
@@ -879,6 +890,18 @@ static partial class TestGegevens
         db.TypeLijsten.Add(lijst);
         await db.SaveChangesAsync();
         return lijst;
+    }
+
+    /// <summary>Offerte 419 met een lijst die nadien gewist is.</summary>
+    public static async Task SeedGewisteLijstAsync(IDbContextFactory<AppDbContext> f)
+    {
+        await using var db = await f.CreateDbContextAsync();
+        var regel = await db.OfferteRegels.Include(r => r.Offerte).Include(r => r.KantKlaarKader)
+            .SingleAsync(r => r.Offerte!.OfferteNummer == 419);
+        regel.KantKlaarKader = null;
+        regel.KantKlaarKaderId = null;
+        regel.TypeLijst = new TypeLijst { Artikelnummer = "DEMO-01", Levcode = "DEMO-01", Soort = "HOU", BreedteCm = 2m, PrijsPerMeter = 10m, WinstFactor = 2m, IsGearchiveerd = true };
+        await db.SaveChangesAsync();
     }
 
     /// <summary>Offerte 419 met een diepte kern (€ 20 excl.) die nadien gewist is.</summary>

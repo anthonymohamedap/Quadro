@@ -59,14 +59,13 @@ namespace QuadroApp.Data
             // ── Globale soft-delete query filters ────────────────────────────
             // Gebruik .IgnoreQueryFilters() als je gearchiveerde records wél nodig hebt.
             b.Entity<Klant>().HasQueryFilter(k => !k.IsGearchiveerd);
-            b.Entity<TypeLijst>().HasQueryFilter(t => !t.IsGearchiveerd);
-            b.Entity<KantKlaarKader>().HasQueryFilter(k => !k.IsGearchiveerd);
+            // TypeLijst en KantKlaarKader hebben bewust GEEN filter: een filter geldt ook voor Include, waardoor
+            // een offerte, werkbon of bestelling een gewiste lijst (en haar prijs) kwijt was.
+            // Keuzelijsten, beheer, voorraad, import en export filteren daarom zelf op !IsGearchiveerd.
             b.Entity<Leverancier>().HasQueryFilter(l => !l.IsGearchiveerd);
             // AfwerkingsOptie en AfwerkingsVariant hebben bewust GEEN filter: een filter geldt ook voor Include,
             // waardoor een offerte, werkbon of PDF een gewiste afwerking (en haar prijs) kwijt was.
             // Keuzelijsten, beheer, import en export filteren daarom zelf op !IsGearchiveerd.
-            b.Entity<LeverancierBestelLijn>().HasQueryFilter(l => !l.TypeLijst.IsGearchiveerd);
-            b.Entity<VoorraadMutatie>().HasQueryFilter(m => !m.TypeLijst.IsGearchiveerd);
             // AfwerkingsGroep: nooit verwijderd, geen filter nodig.
 
             // TypeLijst entity

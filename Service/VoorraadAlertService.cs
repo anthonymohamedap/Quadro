@@ -25,7 +25,7 @@ internal static class VoorraadAlertService
         var alerts = await db.Set<VoorraadAlert>().ToListAsync();
         var desiredKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var lijsten = await db.TypeLijsten.ToListAsync();
+        var lijsten = await db.TypeLijsten.Where(l => !l.IsGearchiveerd).ToListAsync();
         foreach (var lijst in lijsten)
         {
             var herbestelNiveau = lijst.HerbestelNiveauMeter ?? lijst.MinimumVoorraad;
